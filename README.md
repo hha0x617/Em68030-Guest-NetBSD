@@ -33,8 +33,25 @@ This enables graphical console output on NetBSD running in the emulator.
 
 ## Building
 
-### Prerequisites
+### Quick build with Docker (recommended)
 
+Requires Docker and the NetBSD source zip (`src-netbsd-10.zip`).
+
+**Linux / macOS / WSL:**
+```bash
+./build.sh /path/to/src-netbsd-10.zip
+```
+
+**Windows (PowerShell):**
+```powershell
+.\build.ps1 D:\path\to\src-netbsd-10.zip
+```
+
+The kernel image is output to `output/netbsd`.
+
+### Manual build
+
+**Prerequisites:**
 - NetBSD source tree (netbsd-10 branch)
 - m68k cross-compiler (`m68k--netbsd-gcc`)
 
