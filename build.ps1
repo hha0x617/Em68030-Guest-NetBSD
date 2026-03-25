@@ -52,20 +52,17 @@ docker build -t $DockerImage (Join-Path $ScriptDir "docker")
 # Create output directory
 New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
-# Convert Windows paths to Docker-compatible paths
-$SrcZipMount = $NetBSDSrcZip -replace '\\', '/' -replace '^([A-Z]):', { "/$($_.Groups[1].Value.ToLower())" }
-$PatchesMount = (Join-Path $ScriptDir "patches") -replace '\\', '/' -replace '^([A-Z]):', { "/$($_.Groups[1].Value.ToLower())" }
-$DriversMount = (Join-Path $ScriptDir "drivers") -replace '\\', '/' -replace '^([A-Z]):', { "/$($_.Groups[1].Value.ToLower())" }
-$ConfigsMount = (Join-Path $ScriptDir "configs") -replace '\\', '/' -replace '^([A-Z]):', { "/$($_.Groups[1].Value.ToLower())" }
-$OutputMount = $OutputDir -replace '\\', '/' -replace '^([A-Z]):', { "/$($_.Groups[1].Value.ToLower())" }
+$PatchesDir = Join-Path $ScriptDir "patches"
+$DriversDir = Join-Path $ScriptDir "drivers"
+$ConfigsDir = Join-Path $ScriptDir "configs"
 
 Write-Host "--- Starting kernel build ---"
 docker run --rm `
-    -v "${SrcZipMount}:/build/src-netbsd-10.zip:ro" `
-    -v "${PatchesMount}:/build/patches:ro" `
-    -v "${DriversMount}:/build/drivers:ro" `
-    -v "${ConfigsMount}:/build/configs:ro" `
-    -v "${OutputMount}:/build/output" `
+    -v "${NetBSDSrcZip}:/build/src-netbsd-10.zip:ro" `
+    -v "${PatchesDir}:/build/patches:ro" `
+    -v "${DriversDir}:/build/drivers:ro" `
+    -v "${ConfigsDir}:/build/configs:ro" `
+    -v "${OutputDir}:/build/output" `
     $DockerImage `
     bash -c @'
 set -euo pipefail
@@ -73,13 +70,11 @@ set -euo pipefail
 echo "--- Extracting NetBSD source ---"
 cd /build
 unzip -q src-netbsd-10.zip -d src-extract
-if [ -d src-extract/netbsd-10 ]; then
-    SRCDIR=/build/src-extract/netbsd-10
-elif [ -d src-extract/src ]; then
-    SRCDIR=/build/src-extract/src
-else
-    SRCDIR=/build/src-extract
+SRCDIR=$(find src-extract -maxdepth 1 -name "build.sh" -printf "%h" 2>/dev/null || true)
+if [ -z "$SRCDIR" ]; then
+    SRCDIR=$(find src-extract -maxdepth 2 -name "build.sh" -printf "%h" | head -1)
 fi
+echo "Source dir: $SRCDIR"
 
 echo "--- Applying patches ---"
 cd "$SRCDIR"
@@ -95,13 +90,13 @@ echo "--- Copying kernel config ---"
 cp /build/configs/MVME147_FB sys/arch/mvme68k/conf/
 
 echo "--- Building cross-tools ---"
-./build.sh -m mvme68k -u -j$(nproc) tools 2>&1 | tail -5
+./build.sh -m mvme68k -u -j$(nproc) tools
 
 echo "--- Building kernel ---"
-./build.sh -m mvme68k -u -j$(nproc) kernel=MVME147_FB 2>&1 | tail -20
+./build.sh -m mvme68k -u -j$(nproc) kernel=MVME147_FB
 
 echo "--- Copying output ---"
-NETBSD_BIN=$(find obj -name "netbsd" -path "*/compile/MVME147_FB/*" | head -1)
+NETBSD_BIN=$(find . -name "netbsd" -path "*MVME147_FB*" | head -1)
 if [ -n "$NETBSD_BIN" ]; then
     cp "$NETBSD_BIN" /build/output/netbsd
     ls -la /build/output/netbsd

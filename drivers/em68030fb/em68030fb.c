@@ -68,7 +68,7 @@ __KERNEL_RCSID(0, "$NetBSD$");
 #define EMFB_REG_VRAM_BASE	0x0C
 #define EMFB_REG_VRAM_SIZE	0x10
 
-struct em68030fb_softc {
+struct genfb_emfb_softc {
 	struct genfb_softc sc_gen;
 	bus_space_tag_t sc_bust;
 	bus_space_handle_t sc_bush;
@@ -77,29 +77,29 @@ struct em68030fb_softc {
 	bus_size_t sc_fb_size;
 };
 
-static int em68030fb_match(device_t, cfdata_t, void *);
-static void em68030fb_attach(device_t, device_t, void *);
+static int genfb_emfb_match(device_t, cfdata_t, void *);
+static void genfb_emfb_attach(device_t, device_t, void *);
 
-static int em68030fb_ioctl(void *, void *, u_long, void *, int, struct lwp *);
-static paddr_t em68030fb_mmap(void *, void *, off_t, int);
+static int genfb_emfb_ioctl(void *, void *, u_long, void *, int, struct lwp *);
+static paddr_t genfb_emfb_mmap(void *, void *, off_t, int);
 
-CFATTACH_DECL_NEW(em68030fb, sizeof(struct em68030fb_softc),
-    em68030fb_match, em68030fb_attach, NULL, NULL);
+CFATTACH_DECL_NEW(genfb_emfb, sizeof(struct genfb_emfb_softc),
+    genfb_emfb_match, genfb_emfb_attach, NULL, NULL);
 
-static struct genfb_ops em68030fb_ops = {
-	.genfb_ioctl = em68030fb_ioctl,
-	.genfb_mmap = em68030fb_mmap,
+static struct genfb_ops genfb_emfb_ops = {
+	.genfb_ioctl = genfb_emfb_ioctl,
+	.genfb_mmap = genfb_emfb_mmap,
 };
 
 static int
-em68030fb_match(device_t parent, cfdata_t cf, void *aux)
+genfb_emfb_match(device_t parent, cfdata_t cf, void *aux)
 {
 	struct mainbus_attach_args *ma = aux;
 	bus_space_tag_t bust = ma->ma_bust;
 	bus_space_handle_t bush;
 	uint32_t magic;
 
-	if (strcmp(ma->ma_name, "em68030fb") != 0)
+	if (strcmp(ma->ma_name, "genfb") != 0)
 		return 0;
 
 	if (bus_space_map(bust, EMFB_BASE, EMFB_SIZE, 0, &bush) != 0)
@@ -112,9 +112,9 @@ em68030fb_match(device_t parent, cfdata_t cf, void *aux)
 }
 
 static void
-em68030fb_attach(device_t parent, device_t self, void *aux)
+genfb_emfb_attach(device_t parent, device_t self, void *aux)
 {
-	struct em68030fb_softc *sc = device_private(self);
+	struct genfb_emfb_softc *sc = device_private(self);
 	struct mainbus_attach_args *ma = aux;
 	prop_dictionary_t dict = device_properties(self);
 	uint16_t width, height, stride;
@@ -149,15 +149,17 @@ em68030fb_attach(device_t parent, device_t self, void *aux)
 
 	/*
 	 * Map VRAM into kernel virtual address space.
-	 * On m68k, addresses above 0xFF000000 are identity-mapped,
-	 * but VRAM is in main RAM space, so we use bus_space_map.
+	 * On mvme68k, bus_space_handle_t is the mapped virtual address.
 	 */
-	if (bus_space_map(sc->sc_bust, vram_base, vram_size,
-	    BUS_SPACE_MAP_LINEAR, &sc->sc_bush) != 0) {
-		aprint_error_dev(self, "failed to map VRAM\n");
-		return;
+	{
+		bus_space_handle_t fbh;
+		if (bus_space_map(sc->sc_bust, vram_base, vram_size,
+		    BUS_SPACE_MAP_LINEAR, &fbh) != 0) {
+			aprint_error_dev(self, "failed to map VRAM\n");
+			return;
+		}
+		sc->sc_fb_vaddr = (vaddr_t)fbh;
 	}
-	sc->sc_fb_vaddr = (vaddr_t)bus_space_vaddr(sc->sc_bust, sc->sc_bush);
 
 	/* Set genfb properties */
 	prop_dictionary_set_uint32(dict, "width", width);
@@ -177,11 +179,11 @@ em68030fb_attach(device_t parent, device_t self, void *aux)
 		return;
 	}
 
-	genfb_attach(&sc->sc_gen, &em68030fb_ops);
+	genfb_attach(&sc->sc_gen, &genfb_emfb_ops);
 }
 
 static int
-em68030fb_ioctl(void *v, void *vs, u_long cmd, void *data, int flag,
+genfb_emfb_ioctl(void *v, void *vs, u_long cmd, void *data, int flag,
     struct lwp *l)
 {
 
@@ -195,9 +197,9 @@ em68030fb_ioctl(void *v, void *vs, u_long cmd, void *data, int flag,
 }
 
 static paddr_t
-em68030fb_mmap(void *v, void *vs, off_t off, int prot)
+genfb_emfb_mmap(void *v, void *vs, off_t off, int prot)
 {
-	struct em68030fb_softc *sc = v;
+	struct genfb_emfb_softc *sc = v;
 
 	if (off < 0 || (bus_size_t)off >= sc->sc_fb_size)
 		return -1;

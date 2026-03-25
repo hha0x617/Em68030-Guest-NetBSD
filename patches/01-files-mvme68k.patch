@@ -1,0 +1,20 @@
+--- a/sys/arch/mvme68k/conf/files.mvme68k
++++ b/sys/arch/mvme68k/conf/files.mvme68k
+@@ -4,6 +4,7 @@ defflag	opt_m060sp.h		M060SP
+ defflag				PANICBUTTON	# panic on ABORT if not DDB
+
+ # maxpartitions must be first item in files.${ARCH}.newconf
++# 2026.03 hha0x617: added em68030fb for Em68030 emulator framebuffer
+ maxpartitions 8
+
+ device mainbus { }
+@@ -14,6 +15,10 @@ device clock
+ # Grab the MD VMEbus goop
+ include "dev/vme/files.vme"
+
++# Em68030 emulator virtual framebuffer (genfb on mainbus)
++attach genfb at mainbus with genfb_emfb
++file arch/mvme68k/dev/em68030fb.c		genfb_emfb
++
+ # Grab the common MVME glue
+ include "dev/mvme/files.mvme"

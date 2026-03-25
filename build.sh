@@ -68,14 +68,8 @@ set -euo pipefail
 echo "--- Extracting NetBSD source ---"
 cd /build
 unzip -q src-netbsd-10.zip -d src-extract
-# Handle both zip structures: netbsd-10/... or src/...
-if [ -d src-extract/netbsd-10 ]; then
-    SRCDIR=/build/src-extract/netbsd-10
-elif [ -d src-extract/src ]; then
-    SRCDIR=/build/src-extract/src
-else
-    SRCDIR=/build/src-extract
-fi
+SRCDIR=$(find src-extract -maxdepth 2 -name "build.sh" -printf "%h" | head -1)
+echo "Source dir: $SRCDIR"
 
 echo "--- Applying patches ---"
 cd "$SRCDIR"
@@ -97,7 +91,7 @@ echo "--- Building kernel ---"
 ./build.sh -m mvme68k -u -j$(nproc) kernel=MVME147_FB 2>&1 | tail -20
 
 echo "--- Copying output ---"
-NETBSD_BIN=$(find obj -name "netbsd" -path "*/compile/MVME147_FB/*" | head -1)
+NETBSD_BIN=$(find . -name "netbsd" -path "*MVME147_FB*" | head -1)
 if [ -n "$NETBSD_BIN" ]; then
     cp "$NETBSD_BIN" /build/output/netbsd
     ls -la /build/output/netbsd

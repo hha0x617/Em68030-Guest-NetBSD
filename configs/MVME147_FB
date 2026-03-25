@@ -94,13 +94,11 @@ sd*		at scsibus? target ? lun ?
 st*		at scsibus? target ? lun ?
 cd*		at scsibus? target ? lun ?
 
-# Em68030 virtual framebuffer
-em68030fb0	at mainbus0
+# Em68030 virtual framebuffer (genfb on mainbus)
+genfb0		at mainbus0
 
 # wscons
-wsdisplay*	at em68030fb? console ?
-wskbd*		at wskbd? console ?
-wsmouse*	at wsmouse?
+wsdisplay*	at genfb? console ?
 
 options 	WSEMUL_VT100		# VT100 / VT220 emulation
 options 	WS_DEFAULT_FG=WSCOL_WHITE
@@ -109,6 +107,3 @@ options 	WS_KERNEL_FG=WSCOL_GREEN
 options 	WS_KERNEL_BG=WSCOL_BLACK
 options 	WSDISPLAY_DEFAULTSCREENS=1
 options 	WSDISPLAY_COMPAT_USL		# VT handling
-
-# genfb support
-include "dev/wsfb/files.wsfb"
