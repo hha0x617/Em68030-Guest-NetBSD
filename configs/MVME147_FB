@@ -1,0 +1,114 @@
+# NetBSD kernel configuration for MVME147 with framebuffer support
+# Based on GENERIC with em68030fb (genfb) and wscons additions
+#
+# Build:
+#   cd /usr/src
+#   ./build.sh -m mvme68k -u tools
+#   ./build.sh -m mvme68k -u kernel=MVME147_FB
+
+include 	"arch/mvme68k/conf/std.mvme68k"
+
+options 	INCLUDE_CONFIG_FILE
+
+makeoptions	COPTS="-O2 -fno-reorder-blocks"
+
+# MVME147 only
+options 	MVME147
+
+maxusers	4
+
+options 	FPSP
+
+#options 	DDB
+#options 	DIAGNOSTIC
+#options 	DEBUG
+
+options 	KTRACE
+options 	USERCONF
+options 	SYSCTL_INCLUDE_DESCR
+
+file-system 	FFS
+file-system 	NFS
+file-system 	KERNFS
+file-system 	MFS
+file-system 	CD9660
+file-system	PTYFS
+file-system	TMPFS
+
+options 	FFS_NO_SNAPSHOT
+options 	WAPBL
+options 	NFSSERVER
+
+# Networking
+options 	INET
+options 	INET6
+
+options 	COMPAT_AOUT_M68K
+include 	"conf/compat_netbsd09.config"
+
+config netbsd		root on ? type ?
+
+options 	NFS_BOOT_DHCP
+options 	NFS_BOOT_BOOTP
+options 	NFS_BOOT_BOOTPARAM
+
+pseudo-device   accf_data
+pseudo-device   accf_http
+
+pseudo-device	sl
+pseudo-device	ppp
+pseudo-device	pppoe
+pseudo-device	loop
+pseudo-device	bpfilter
+pseudo-device	gif
+pseudo-device	stf
+pseudo-device	vlan
+pseudo-device	bridge
+pseudo-device	agr
+pseudo-device	pty
+pseudo-device	vnd
+pseudo-device	fss
+pseudo-device	clockctl
+pseudo-device	ksyms
+pseudo-device 	swwdog
+
+mainbus0	at root
+
+# MVME147 devices
+pcc0		at mainbus0
+vmepcc0 	at pcc?
+clock0		at pcc? ipl 5
+zsc*		at pcc? ipl 4
+le0		at pcc? ipl 3
+wdsc0		at pcc? ipl 2
+lpt0		at pcc? ipl 1
+
+zstty*		at zsc? channel ?
+
+# MI VMEbus Interface
+vme0		at vmepcc0
+
+scsibus*	at wdsc?
+
+sd*		at scsibus? target ? lun ?
+st*		at scsibus? target ? lun ?
+cd*		at scsibus? target ? lun ?
+
+# Em68030 virtual framebuffer
+em68030fb0	at mainbus0
+
+# wscons
+wsdisplay*	at em68030fb? console ?
+wskbd*		at wskbd? console ?
+wsmouse*	at wsmouse?
+
+options 	WSEMUL_VT100		# VT100 / VT220 emulation
+options 	WS_DEFAULT_FG=WSCOL_WHITE
+options 	WS_DEFAULT_BG=WSCOL_BLACK
+options 	WS_KERNEL_FG=WSCOL_GREEN
+options 	WS_KERNEL_BG=WSCOL_BLACK
+options 	WSDISPLAY_DEFAULTSCREENS=1
+options 	WSDISPLAY_COMPAT_USL		# VT handling
+
+# genfb support
+include "dev/wsfb/files.wsfb"
