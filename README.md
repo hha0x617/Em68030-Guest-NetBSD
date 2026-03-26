@@ -11,6 +11,13 @@ The emulator itself is licensed under Apache License 2.0 in separate repositorie
 ([Em68030_WinUI3Cpp](https://github.com/hha0x617/Em68030_WinUI3Cpp),
 [Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF)).
 
+## Pre-built Binaries
+
+Pre-built kernel images are available on the
+[Releases](https://github.com/hha0x617/Em68030-Guest-NetBSD/releases) page.
+
+Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
+
 ## Contents
 
 ### drivers/em68030fb/
