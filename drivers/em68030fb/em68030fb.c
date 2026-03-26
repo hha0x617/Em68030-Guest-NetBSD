@@ -24,19 +24,7 @@
  */
 
 /*
- * em68030fb - Em68030 virtual framebuffer driver for NetBSD
- *
- * Reads framebuffer parameters from the EMFB control registers at
- * $FFFE8000 and attaches as a genfb(4) device for wscons(4).
- *
- * Register map (offset from $FFFE8000):
- *   $00-$03  R    MAGIC      0x454D4642 ("EMFB")
- *   $04-$05  R    WIDTH      Horizontal resolution
- *   $06-$07  R    HEIGHT     Vertical resolution
- *   $08      R    BPP        Bits per pixel (8/16/32)
- *   $0A-$0B  R    STRIDE     Bytes per row
- *   $0C-$0F  R    VRAM_BASE  VRAM physical address
- *   $10-$13  R    VRAM_SIZE  VRAM size in bytes
+ * em68030fb - Em68030 virtual framebuffer driver for NetBSD (STUB)
  */
 
 #include <sys/cdefs.h>
@@ -47,162 +35,36 @@ __KERNEL_RCSID(0, "$NetBSD$");
 #include <sys/systm.h>
 
 #include <machine/bus.h>
-#include <machine/cpu.h>
-
 #include <mvme68k/dev/mainbus.h>
 
 #include <dev/wscons/wsconsio.h>
 #include <dev/wscons/wsdisplayvar.h>
 #include <dev/wsfb/genfbvar.h>
 
-#define EMFB_BASE	0xFFFE8000
-#define EMFB_SIZE	64
-#define EMFB_MAGIC	0x454D4642	/* "EMFB" */
-
-/* Register offsets */
-#define EMFB_REG_MAGIC		0x00
-#define EMFB_REG_WIDTH		0x04
-#define EMFB_REG_HEIGHT		0x06
-#define EMFB_REG_BPP		0x08
-#define EMFB_REG_STRIDE		0x0A
-#define EMFB_REG_VRAM_BASE	0x0C
-#define EMFB_REG_VRAM_SIZE	0x10
-
 struct genfb_emfb_softc {
 	struct genfb_softc sc_gen;
-	bus_space_tag_t sc_bust;
-	bus_space_handle_t sc_bush;
-	paddr_t sc_fb_paddr;
-	vaddr_t sc_fb_vaddr;
-	bus_size_t sc_fb_size;
 };
 
 static int genfb_emfb_match(device_t, cfdata_t, void *);
 static void genfb_emfb_attach(device_t, device_t, void *);
 
-static int genfb_emfb_ioctl(void *, void *, u_long, void *, int, struct lwp *);
-static paddr_t genfb_emfb_mmap(void *, void *, off_t, int);
-
 CFATTACH_DECL_NEW(genfb_emfb, sizeof(struct genfb_emfb_softc),
     genfb_emfb_match, genfb_emfb_attach, NULL, NULL);
-
-static struct genfb_ops genfb_emfb_ops = {
-	.genfb_ioctl = genfb_emfb_ioctl,
-	.genfb_mmap = genfb_emfb_mmap,
-};
 
 static int
 genfb_emfb_match(device_t parent, cfdata_t cf, void *aux)
 {
 	struct mainbus_attach_args *ma = aux;
-	bus_space_tag_t bust = ma->ma_bust;
-	bus_space_handle_t bush;
-	uint32_t magic;
 
 	if (strcmp(ma->ma_name, "genfb") != 0)
 		return 0;
 
-	if (bus_space_map(bust, EMFB_BASE, EMFB_SIZE, 0, &bush) != 0)
-		return 0;
-
-	magic = bus_space_read_4(bust, bush, EMFB_REG_MAGIC);
-	bus_space_unmap(bust, bush, EMFB_SIZE);
-
-	return magic == EMFB_MAGIC;
+	return 1;
 }
 
 static void
 genfb_emfb_attach(device_t parent, device_t self, void *aux)
 {
-	struct genfb_emfb_softc *sc = device_private(self);
-	struct mainbus_attach_args *ma = aux;
-	prop_dictionary_t dict = device_properties(self);
-	uint16_t width, height, stride;
-	uint8_t bpp;
-	uint32_t vram_base, vram_size;
 
-	sc->sc_gen.sc_dev = self;
-	sc->sc_bust = ma->ma_bust;
-
-	if (bus_space_map(sc->sc_bust, EMFB_BASE, EMFB_SIZE, 0,
-	    &sc->sc_bush) != 0) {
-		aprint_error(": failed to map registers\n");
-		return;
-	}
-
-	/* Read framebuffer parameters from EMFB control registers */
-	width = bus_space_read_2(sc->sc_bust, sc->sc_bush, EMFB_REG_WIDTH);
-	height = bus_space_read_2(sc->sc_bust, sc->sc_bush, EMFB_REG_HEIGHT);
-	bpp = bus_space_read_1(sc->sc_bust, sc->sc_bush, EMFB_REG_BPP);
-	stride = bus_space_read_2(sc->sc_bust, sc->sc_bush, EMFB_REG_STRIDE);
-	vram_base = bus_space_read_4(sc->sc_bust, sc->sc_bush,
-	    EMFB_REG_VRAM_BASE);
-	vram_size = bus_space_read_4(sc->sc_bust, sc->sc_bush,
-	    EMFB_REG_VRAM_SIZE);
-
-	aprint_normal(": Em68030 framebuffer %ux%u %ubpp stride=%u "
-	    "@ 0x%08x (%u bytes)\n",
-	    width, height, bpp, stride, vram_base, vram_size);
-
-	sc->sc_fb_paddr = (paddr_t)vram_base;
-	sc->sc_fb_size = (bus_size_t)vram_size;
-
-	/*
-	 * Map VRAM into kernel virtual address space.
-	 * On mvme68k, bus_space_handle_t is the mapped virtual address.
-	 */
-	{
-		bus_space_handle_t fbh;
-		if (bus_space_map(sc->sc_bust, vram_base, vram_size,
-		    BUS_SPACE_MAP_LINEAR, &fbh) != 0) {
-			aprint_error_dev(self, "failed to map VRAM\n");
-			return;
-		}
-		sc->sc_fb_vaddr = (vaddr_t)fbh;
-	}
-
-	/* Set genfb properties */
-	prop_dictionary_set_uint32(dict, "width", width);
-	prop_dictionary_set_uint32(dict, "height", height);
-	prop_dictionary_set_uint8(dict, "depth", bpp);
-	prop_dictionary_set_uint16(dict, "linebytes", stride);
-	prop_dictionary_set_uint32(dict, "address", vram_base);
-	prop_dictionary_set_uint64(dict, "virtual_address",
-	    (uint64_t)sc->sc_fb_vaddr);
-
-	prop_dictionary_set_bool(dict, "is_console", true);
-
-	genfb_init(&sc->sc_gen);
-
-	if (sc->sc_gen.sc_width == 0 || sc->sc_gen.sc_fbsize == 0) {
-		aprint_normal_dev(self, ": disabled\n");
-		return;
-	}
-
-	genfb_attach(&sc->sc_gen, &genfb_emfb_ops);
-}
-
-static int
-genfb_emfb_ioctl(void *v, void *vs, u_long cmd, void *data, int flag,
-    struct lwp *l)
-{
-
-	switch (cmd) {
-	case WSDISPLAYIO_GTYPE:
-		*(u_int *)data = WSDISPLAY_TYPE_GENFB;
-		return 0;
-	default:
-		return EPASSTHROUGH;
-	}
-}
-
-static paddr_t
-genfb_emfb_mmap(void *v, void *vs, off_t off, int prot)
-{
-	struct genfb_emfb_softc *sc = v;
-
-	if (off < 0 || (bus_size_t)off >= sc->sc_fb_size)
-		return -1;
-
-	return m68k_btop(sc->sc_fb_paddr + off);
+	aprint_normal(": Em68030 framebuffer (stub)\n");
 }
