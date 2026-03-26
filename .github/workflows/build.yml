@@ -1,0 +1,122 @@
+name: Build NetBSD Kernel
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  NETBSD_VERSION: "10.1"
+  KERNEL_CONFIG: "MVME147_FB"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev curl
+
+      - name: Cache NetBSD source
+        id: cache-src
+        uses: actions/cache@v4
+        with:
+          path: ~/netbsd-src
+          key: netbsd-src-${{ env.NETBSD_VERSION }}
+
+      - name: Download NetBSD source
+        if: steps.cache-src.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/netbsd-src
+          cd ~/netbsd-src
+          BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
+          for tarball in src.tgz syssrc.tgz sharesrc.tgz gnusrc.tgz; do
+            echo "Downloading ${tarball}..."
+            curl -sL "${BASE_URL}/${tarball}" | tar xzf - --strip-components=2
+          done
+
+      - name: Cache cross-tools
+        id: cache-tools
+        uses: actions/cache@v4
+        with:
+          path: ~/netbsd-tools
+          key: netbsd-tools-${{ env.NETBSD_VERSION }}-mvme68k
+
+      - name: Apply patches
+        run: |
+          cd ~/netbsd-src
+          for patch in $GITHUB_WORKSPACE/patches/*.patch; do
+            echo "Applying $(basename $patch)..."
+            patch -p1 -N < "$patch" || true
+          done
+
+      - name: Copy driver source and kernel config
+        run: |
+          cp $GITHUB_WORKSPACE/drivers/em68030fb/em68030fb.c \
+             ~/netbsd-src/sys/arch/mvme68k/dev/
+          cp $GITHUB_WORKSPACE/configs/${{ env.KERNEL_CONFIG }} \
+             ~/netbsd-src/sys/arch/mvme68k/conf/
+
+      - name: Build cross-tools
+        if: steps.cache-tools.outputs.cache-hit != 'true'
+        run: |
+          cd ~/netbsd-src
+          ./build.sh -m mvme68k -U -T ~/netbsd-tools -j$(nproc) tools
+
+      - name: Build kernel
+        run: |
+          cd ~/netbsd-src
+          ./build.sh -m mvme68k -U -T ~/netbsd-tools -j$(nproc) kernel=${{ env.KERNEL_CONFIG }}
+
+      - name: Prepare artifacts
+        run: |
+          mkdir -p artifacts
+          SHORT_HASH=$(git rev-parse --short HEAD)
+          NETBSD_BIN=$(find ~/netbsd-src -name "netbsd" -path "*${{ env.KERNEL_CONFIG }}*" | head -1)
+          if [ -z "$NETBSD_BIN" ]; then
+            echo "Kernel binary not found"
+            exit 1
+          fi
+          cp "$NETBSD_BIN" "artifacts/netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
+          ls -la artifacts/
+
+      - name: Upload artifact
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: em68030-guest-netbsd
+          path: artifacts/
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT_HASH=$(git rev-parse --short HEAD)
+          TAG="${{ github.ref_name }}"
+          KERNEL_FILE="netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
+          gh release create "$TAG" artifacts/* --title "$TAG" --notes "$(cat <<EOF
+          ## Em68030 Guest NetBSD ${TAG}
+
+          Pre-built NetBSD ${{ env.NETBSD_VERSION }} kernel with framebuffer support for the Em68030 emulator.
+
+          ### Assets
+          - **${KERNEL_FILE}** — NetBSD kernel image (load via File → Open ELF)
+
+          ### Source Code (BSD 2-clause)
+          The kernel image is built from NetBSD ${{ env.NETBSD_VERSION }} with patches from this repository:
+          - **Kernel source**: https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets/
+          - **Patches**: [patches/](https://github.com/${{ github.repository }}/tree/${TAG}/patches)
+          - **Driver**: [drivers/em68030fb/](https://github.com/${{ github.repository }}/tree/${TAG}/drivers/em68030fb)
+          - **Config**: [configs/${{ env.KERNEL_CONFIG }}](https://github.com/${{ github.repository }}/blob/${TAG}/configs/${{ env.KERNEL_CONFIG }})
+          EOF
+          )"
