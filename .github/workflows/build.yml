@@ -62,8 +62,8 @@ jobs:
       - name: Copy driver source and kernel config
         run: |
           cp $GITHUB_WORKSPACE/drivers/em68030fb/em68030fb.c \
-             $GITHUB_WORKSPACE/drivers/em68030fb/em68030kbd.c \
-             $GITHUB_WORKSPACE/drivers/em68030fb/em68030mouse.c \
+             $GITHUB_WORKSPACE/drivers/em68030kbd/em68030kbd.c \
+             $GITHUB_WORKSPACE/drivers/em68030mouse/em68030mouse.c \
              ~/netbsd-src/sys/arch/mvme68k/dev/
           cp $GITHUB_WORKSPACE/configs/${{ env.KERNEL_CONFIG }} \
              ~/netbsd-src/sys/arch/mvme68k/conf/
@@ -118,7 +118,7 @@ jobs:
           The kernel image is built from NetBSD ${{ env.NETBSD_VERSION }} with patches from this repository:
           - **Kernel source**: https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets/
           - **Patches**: [patches/](https://github.com/${{ github.repository }}/tree/${TAG}/patches)
-          - **Driver**: [drivers/em68030fb/](https://github.com/${{ github.repository }}/tree/${TAG}/drivers/em68030fb)
+          - **Drivers**: [drivers/](https://github.com/${{ github.repository }}/tree/${TAG}/drivers)
           - **Config**: [configs/${{ env.KERNEL_CONFIG }}](https://github.com/${{ github.repository }}/blob/${TAG}/configs/${{ env.KERNEL_CONFIG }})
           EOF
           )"

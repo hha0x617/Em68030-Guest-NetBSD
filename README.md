@@ -27,13 +27,13 @@ Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
 
 ## Contents
 
-### drivers/em68030fb/
+### drivers/
 
-| File | Description |
-|------|-------------|
-| `em68030fb.c` | Framebuffer driver — reads EMFB registers at `$FFFE8000`, maps VRAM, attaches `genfb(4)` |
-| `em68030kbd.c` | Keyboard driver — polls EMKM event FIFO at `$FFFE9000`, translates Linux KEY_* to AT scancodes |
-| `em68030mouse.c` | Mouse driver — absolute position polling + relative delta delivery via `wsmouse(4)` |
+| Directory | File | Description |
+|-----------|------|-------------|
+| `em68030fb/` | `em68030fb.c` | Framebuffer driver — reads EMFB registers at `$FFFE8000`, maps VRAM, attaches `genfb(4)` |
+| `em68030kbd/` | `em68030kbd.c` | Keyboard driver — polls EMKM event FIFO at `$FFFE9000`, translates Linux KEY_* to AT scancodes |
+| `em68030mouse/` | `em68030mouse.c` | Mouse driver — absolute position polling + relative delta delivery via `wsmouse(4)` |
 
 ### patches/
 
@@ -168,10 +168,8 @@ done
 
 ```bash
 cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030fb.c \
-   /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
-cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030kbd.c \
-   /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
-cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030mouse.c \
+   /path/to/Em68030-Guest-NetBSD/drivers/em68030kbd/em68030kbd.c \
+   /path/to/Em68030-Guest-NetBSD/drivers/em68030mouse/em68030mouse.c \
    /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
 ```
 
