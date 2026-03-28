@@ -54,6 +54,12 @@ jobs:
       - name: Apply patches
         run: |
           cd ~/netbsd-src
+          # Reverse any previously applied patches (cached source may have them)
+          for patch in $(ls -r $GITHUB_WORKSPACE/patches/*.patch); do
+            patch -p1 -R --dry-run < "$patch" > /dev/null 2>&1 && \
+              patch -p1 -R < "$patch" > /dev/null 2>&1 || true
+          done
+          # Apply all patches
           for patch in $GITHUB_WORKSPACE/patches/*.patch; do
             echo "Applying $(basename $patch)..."
             patch -p1 -N < "$patch" || true
