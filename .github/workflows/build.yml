@@ -31,11 +31,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/netbsd-src
-          key: netbsd-src-${{ env.NETBSD_VERSION }}
+          key: netbsd-src-${{ env.NETBSD_VERSION }}-${{ hashFiles('patches/*.patch') }}
 
       - name: Download NetBSD source
         if: steps.cache-src.outputs.cache-hit != 'true'
         run: |
+          rm -rf ~/netbsd-src
           mkdir -p ~/netbsd-src
           cd ~/netbsd-src
           BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
@@ -49,17 +50,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/netbsd-tools
-          key: netbsd-tools-${{ env.NETBSD_VERSION }}-mvme68k
+          key: netbsd-tools-${{ env.NETBSD_VERSION }}-mvme68k-${{ hashFiles('patches/*.patch', 'configs/*') }}
 
       - name: Apply patches
         run: |
           cd ~/netbsd-src
-          # Reverse any previously applied patches (cached source may have them)
-          for patch in $(ls -r $GITHUB_WORKSPACE/patches/*.patch); do
-            patch -p1 -R --dry-run < "$patch" > /dev/null 2>&1 && \
-              patch -p1 -R < "$patch" > /dev/null 2>&1 || true
-          done
-          # Apply all patches
           for patch in $GITHUB_WORKSPACE/patches/*.patch; do
             echo "Applying $(basename $patch)..."
             patch -p1 -N < "$patch" || true
