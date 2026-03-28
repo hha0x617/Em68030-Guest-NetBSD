@@ -80,8 +80,8 @@ done
 
 echo "--- Copying driver source ---"
 cp /build/drivers/em68030fb/em68030fb.c sys/arch/mvme68k/dev/
-cp /build/drivers/em68030kbd/em68030kbd.c sys/arch/mvme68k/dev/
-cp /build/drivers/em68030mouse/em68030mouse.c sys/arch/mvme68k/dev/
+cp /build/drivers/em68030input/em68030kbd.c sys/arch/mvme68k/dev/
+cp /build/drivers/em68030input/em68030mouse.c sys/arch/mvme68k/dev/
 
 echo "--- Copying kernel config ---"
 cp /build/configs/MVME147_FB sys/arch/mvme68k/conf/

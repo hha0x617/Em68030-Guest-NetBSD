@@ -62,8 +62,8 @@ jobs:
       - name: Copy driver source and kernel config
         run: |
           cp $GITHUB_WORKSPACE/drivers/em68030fb/em68030fb.c \
-             $GITHUB_WORKSPACE/drivers/em68030kbd/em68030kbd.c \
-             $GITHUB_WORKSPACE/drivers/em68030mouse/em68030mouse.c \
+             $GITHUB_WORKSPACE/drivers/em68030input/em68030kbd.c \
+             $GITHUB_WORKSPACE/drivers/em68030input/em68030mouse.c \
              ~/netbsd-src/sys/arch/mvme68k/dev/
           cp $GITHUB_WORKSPACE/configs/${{ env.KERNEL_CONFIG }} \
              ~/netbsd-src/sys/arch/mvme68k/conf/
