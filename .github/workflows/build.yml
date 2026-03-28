@@ -106,19 +106,5 @@ jobs:
           SHORT_HASH=$(git rev-parse --short HEAD)
           TAG="${{ github.ref_name }}"
           KERNEL_FILE="netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
-          gh release create "$TAG" artifacts/* --title "$TAG" --notes "$(cat <<EOF
-          ## Em68030 Guest NetBSD ${TAG}
-
-          Pre-built NetBSD ${{ env.NETBSD_VERSION }} kernel with framebuffer support for the Em68030 emulator.
-
-          ### Assets
-          - **${KERNEL_FILE}** — NetBSD kernel image (load via File → Open ELF)
-
-          ### Source Code (BSD 2-clause)
-          The kernel image is built from NetBSD ${{ env.NETBSD_VERSION }} with patches from this repository:
-          - **Kernel source**: https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets/
-          - **Patches**: [patches/](https://github.com/${{ github.repository }}/tree/${TAG}/patches)
-          - **Drivers**: [drivers/](https://github.com/${{ github.repository }}/tree/${TAG}/drivers)
-          - **Config**: [configs/${{ env.KERNEL_CONFIG }}](https://github.com/${{ github.repository }}/blob/${TAG}/configs/${{ env.KERNEL_CONFIG }})
-          EOF
-          )"
+          gh release upload "$TAG" artifacts/* --clobber || \
+          gh release create "$TAG" artifacts/* --title "$TAG" --generate-notes

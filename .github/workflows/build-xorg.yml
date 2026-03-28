@@ -216,17 +216,4 @@ jobs:
           TAG="${{ github.ref_name }}"
           XSERVER_FILE="xserver-wsfb-mvme68k-${SHORT_HASH}.tgz"
           gh release upload "$TAG" "artifacts/${XSERVER_FILE}" --clobber || \
-          gh release create "$TAG" "artifacts/${XSERVER_FILE}" --title "$TAG" --notes "$(cat <<EOF
-          ## Em68030 Guest NetBSD ${TAG}
-
-          ### Xorg Server (wsfb)
-          - **${XSERVER_FILE}** — Xorg X server with wsfb driver for Em68030 framebuffer
-
-          Install on guest:
-          \`\`\`sh
-          mount -t cd9660 /dev/cd0a /mnt
-          cd / && tar xpzf /mnt/${XSERVER_FILE}
-          ln -s /usr/X11R7/bin/Xorg /usr/X11R7/bin/X
-          \`\`\`
-          EOF
-          )"
+          gh release create "$TAG" "artifacts/${XSERVER_FILE}" --title "$TAG" --generate-notes
