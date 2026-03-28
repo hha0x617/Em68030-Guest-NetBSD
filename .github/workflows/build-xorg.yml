@@ -1,0 +1,235 @@
+name: Build Xorg Server (wsfb)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'xorg/**'
+      - '.github/workflows/build-xorg.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'xorg/**'
+      - '.github/workflows/build-xorg.yml'
+  workflow_dispatch:
+
+env:
+  NETBSD_VERSION: "10.1"
+
+jobs:
+  build-xorg:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev curl
+
+      # --- Source caches ---
+
+      - name: Cache NetBSD base source
+        id: cache-src
+        uses: actions/cache@v4
+        with:
+          path: ~/netbsd-src
+          key: netbsd-src-${{ env.NETBSD_VERSION }}
+
+      - name: Download NetBSD base source
+        if: steps.cache-src.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/netbsd-src
+          cd ~/netbsd-src
+          BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
+          for tarball in src.tgz syssrc.tgz sharesrc.tgz gnusrc.tgz; do
+            echo "Downloading ${tarball}..."
+            curl -sL "${BASE_URL}/${tarball}" | tar xzf - --strip-components=2
+          done
+
+      - name: Cache NetBSD X11 source
+        id: cache-xsrc
+        uses: actions/cache@v4
+        with:
+          path: ~/netbsd-xsrc
+          key: netbsd-xsrc-${{ env.NETBSD_VERSION }}
+
+      - name: Download NetBSD X11 source
+        if: steps.cache-xsrc.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/netbsd-xsrc
+          cd ~/netbsd-xsrc
+          echo "Downloading xsrc.tgz..."
+          curl -sL "https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets/xsrc.tgz" \
+            | tar xzf - --strip-components=1
+
+      # --- Cross-tools cache ---
+
+      - name: Cache cross-tools (X11)
+        id: cache-tools-x11
+        uses: actions/cache@v4
+        with:
+          path: ~/netbsd-tools-x11
+          key: netbsd-tools-x11-${{ env.NETBSD_VERSION }}-mvme68k
+
+      # --- Setup source tree ---
+
+      - name: Setup source tree with xsrc
+        run: |
+          # build.sh expects xsrc/ as sibling of SRCDIR (~/netbsd-src → ~/xsrc)
+          ln -sfn ~/netbsd-xsrc/xsrc ~/xsrc
+          ls -ld ~/xsrc
+          ls ~/xsrc/ | head -5
+
+      # --- Apply Xorg patches ---
+
+      - name: Apply Xorg patches
+        run: |
+          cd ~/netbsd-src
+
+          # Patch 1: Enable MKXORG_SERVER for mvme68k
+          awk 'index($0,"mac68k") && index($0,"MACHINE") && !done {
+            print; print "    ${MACHINE} == \"mvme68k\"\t|| \\"; done=1; next
+          } 1' share/mk/bsd.own.mk > /tmp/bsd.own.mk.tmp
+          mv /tmp/bsd.own.mk.tmp share/mk/bsd.own.mk
+          echo "Patch 1: MKXORG_SERVER"
+
+          # Patch 2: Add wsfb driver for mvme68k (before bsd.subdir.mk)
+          awk 'index($0,"bsd.subdir.mk") {
+            print ".if ${MACHINE} == \"mvme68k\""
+            print "SUBDIR+=\txf86-video-wsfb"
+            print ".endif"
+            print ""
+          } 1' external/mit/xorg/server/drivers/Makefile > /tmp/drivers.tmp
+          mv /tmp/drivers.tmp external/mit/xorg/server/drivers/Makefile
+          echo "Patch 2: wsfb driver"
+
+          # Patch 3: Add mvme68k to xorgos platform list
+          awk 'index($0,"luna68k") && !done {
+            print; print "    ${MACHINE} == \"mvme68k\" || \\"; done=1; next
+          } 1' external/mit/xorg/server/xorg-server/hw/xfree86/xorgos/Makefile > /tmp/xorgos.tmp
+          mv /tmp/xorgos.tmp external/mit/xorg/server/xorg-server/hw/xfree86/xorgos/Makefile
+          echo "Patch 3: xorgos platform"
+
+          # Verify
+          grep -c mvme68k share/mk/bsd.own.mk
+          grep -c mvme68k external/mit/xorg/server/drivers/Makefile
+          grep -c mvme68k external/mit/xorg/server/xorg-server/hw/xfree86/xorgos/Makefile
+
+      # --- Build cross-tools ---
+
+      - name: Build cross-tools (with X11)
+        if: steps.cache-tools-x11.outputs.cache-hit != 'true'
+        run: |
+          cd ~/netbsd-src
+          ./build.sh -m mvme68k -x -U -T ~/netbsd-tools-x11 -j$(nproc) tools
+
+      # --- Install pre-built sets ---
+
+      - name: Download and install pre-built binary sets
+        run: |
+          cd ~/netbsd-src
+          DESTDIR=$(pwd)/obj/destdir.mvme68k
+          mkdir -p "$DESTDIR"
+          SETS_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/mvme68k/binary/sets"
+          for set in base comp xbase xcomp; do
+            echo "Downloading ${set}.tgz..."
+            curl -sL "${SETS_URL}/${set}.tgz" | tar xpzf - -C "$DESTDIR"
+          done
+          echo "Sets installed to $DESTDIR"
+
+      # --- Create stub .a files ---
+
+      - name: Create stub libraries for DPADD
+        run: |
+          cd ~/netbsd-src
+          AR=$(find ~/netbsd-tools-x11 -name "m68k--netbsdelf-ar" | head -1)
+          for lib in libdrm libpciaccess libxshmfence libXv libGL libglapi; do
+            dir="external/mit/xorg/lib/$lib"
+            mkdir -p "$dir"
+            $AR crs "$dir/${lib}.a"
+          done
+          echo "Stub .a files created"
+
+      # --- Build Xorg server ---
+
+      - name: Build Xorg server
+        run: |
+          cd ~/netbsd-src
+          NBMAKE=$(find ~/netbsd-tools-x11 -name "nbmake-mvme68k" | head -1)
+
+          cd external/mit/xorg/server/xorg-server
+          $NBMAKE -j$(nproc) MKXORG_SERVER=yes obj
+          $NBMAKE -j1 MKXORG_SERVER=yes NOGCCERROR=yes dependall
+          $NBMAKE MKXORG_SERVER=yes NOGCCERROR=yes install
+
+      # --- Build drivers ---
+
+      - name: Build drivers (wsfb + input)
+        run: |
+          cd ~/netbsd-src
+          NBMAKE=$(find ~/netbsd-tools-x11 -name "nbmake-mvme68k" | head -1)
+
+          cd external/mit/xorg/server/drivers
+          $NBMAKE -j$(nproc) MKXORG_SERVER=yes obj
+          $NBMAKE -j1 MKXORG_SERVER=yes NOGCCERROR=yes dependall
+          $NBMAKE MKXORG_SERVER=yes NOGCCERROR=yes install
+
+          # Explicitly install wsfb
+          cd xf86-video-wsfb
+          $NBMAKE MKXORG_SERVER=yes NOGCCERROR=yes install
+
+      # --- Package ---
+
+      - name: Package Xorg server
+        run: |
+          mkdir -p artifacts
+          cd ~/netbsd-src/obj/destdir.mvme68k
+          SHORT_HASH=$(cd $GITHUB_WORKSPACE && git rev-parse --short HEAD)
+
+          echo "=== Checking results ==="
+          ls -la ./usr/X11R7/bin/Xorg
+          find ./usr/X11R7/lib/modules -name "*.so" | sort
+
+          tar czf $GITHUB_WORKSPACE/artifacts/xserver-wsfb-mvme68k-${SHORT_HASH}.tgz \
+            ./usr/X11R7/bin/Xorg ./usr/X11R7/lib/modules/
+
+          echo "=== Package contents ==="
+          tar tzf $GITHUB_WORKSPACE/artifacts/xserver-wsfb-mvme68k-${SHORT_HASH}.tgz | grep -E "Xorg$|wsfb|drivers/"
+          ls -lh $GITHUB_WORKSPACE/artifacts/
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xserver-wsfb-mvme68k
+          path: artifacts/
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT_HASH=$(git rev-parse --short HEAD)
+          TAG="${{ github.ref_name }}"
+          XSERVER_FILE="xserver-wsfb-mvme68k-${SHORT_HASH}.tgz"
+          gh release upload "$TAG" "artifacts/${XSERVER_FILE}" --clobber || \
+          gh release create "$TAG" "artifacts/${XSERVER_FILE}" --title "$TAG" --notes "$(cat <<EOF
+          ## Em68030 Guest NetBSD ${TAG}
+
+          ### Xorg Server (wsfb)
+          - **${XSERVER_FILE}** — Xorg X server with wsfb driver for Em68030 framebuffer
+
+          Install on guest:
+          \`\`\`sh
+          mount -t cd9660 /dev/cd0a /mnt
+          cd / && tar xpzf /mnt/${XSERVER_FILE}
+          ln -s /usr/X11R7/bin/Xorg /usr/X11R7/bin/X
+          \`\`\`
+          EOF
+          )"
