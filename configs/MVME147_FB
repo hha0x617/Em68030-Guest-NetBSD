@@ -1,5 +1,5 @@
 # NetBSD kernel configuration for MVME147 with framebuffer support
-# Based on GENERIC with em68030fb (genfb) and wscons additions
+# Based on GENERIC with em68030fb (genfb), em68030kbd and wscons additions
 #
 # Build:
 #   cd /usr/src
@@ -94,11 +94,18 @@ sd*		at scsibus? target ? lun ?
 st*		at scsibus? target ? lun ?
 cd*		at scsibus? target ? lun ?
 
+# Em68030 virtual keyboard and mouse
+emkbd0		at mainbus0
+emmouse0	at mainbus0
+
 # Em68030 virtual framebuffer (genfb on mainbus)
 genfb0		at mainbus0
 
 # wscons
+wskbd*		at emkbd? console ?
+wsmouse*	at emmouse?
 wsdisplay*	at genfb? console ?
+pseudo-device	wsmux			# keyboard/mouse multiplexer
 
 options 	WSEMUL_VT100		# VT100 / VT220 emulation
 options 	WS_DEFAULT_FG=WSCOL_WHITE
@@ -107,3 +114,4 @@ options 	WS_KERNEL_FG=WSCOL_GREEN
 options 	WS_KERNEL_BG=WSCOL_BLACK
 options 	WSDISPLAY_DEFAULTSCREENS=1
 options 	WSDISPLAY_COMPAT_USL		# VT handling
+options 	PCKBD_LAYOUT="KB_US"
