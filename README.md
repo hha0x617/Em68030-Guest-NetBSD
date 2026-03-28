@@ -18,25 +18,118 @@ Pre-built kernel images are available on the
 
 Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
 
+## Features
+
+- **Framebuffer display** — 1024x768x16bpp graphical console via `genfb(4)` / `wsdisplay(4)`
+- **Keyboard input** — wscons keyboard via `wskbd(4)` with US keymap (AT Set 1 compatible)
+- **Mouse input** — Absolute coordinates for X Window System + relative coordinates for gpm
+- **Dual console** — Serial console (main) and framebuffer console (sub) work independently
+
 ## Contents
 
 ### drivers/em68030fb/
 
-NetBSD kernel driver that reads framebuffer parameters from the EMFB control
-registers at `$FFFE8000` and attaches as a `genfb(4)` device for `wscons(4)`.
-
-This enables graphical console output on NetBSD running in the emulator.
+| File | Description |
+|------|-------------|
+| `em68030fb.c` | Framebuffer driver — reads EMFB registers at `$FFFE8000`, maps VRAM, attaches `genfb(4)` |
+| `em68030kbd.c` | Keyboard driver — polls EMKM event FIFO at `$FFFE9000`, translates Linux KEY_* to AT scancodes |
+| `em68030mouse.c` | Mouse driver — absolute position polling + relative delta delivery via `wsmouse(4)` |
 
 ### patches/
 
-- **em68030fb-genfb.patch** — Adds `em68030fb` device to the mvme68k kernel:
-  - Registers `em68030fb` in `files.mvme68k`
-  - Adds the device to the MVME147 mainbus device list
+| File | Description |
+|------|-------------|
+| `01-files-mvme68k.patch` | Registers em68030fb, emkbd, and emmouse devices in `files.mvme68k` |
+| `02-mainbus-emfb.patch` | Adds emkbd, emmouse, and genfb to the MVME147 mainbus device list |
+| `03-intiotop147-extend.patch` | Extends INTIOTOP147 from `0xFFFE5000` to `0xFFFEA000` to include EMFB/EMKM I/O range |
+| `04-majors-ws.patch` | Adds wscons device major numbers (`majors.ws`) to mvme68k |
 
 ### configs/
 
-- **MVME147_FB** — Kernel configuration with framebuffer support
-  (MVME147-only, includes wscons, genfb, VT100 emulation)
+- **MVME147_FB** — Kernel configuration with framebuffer, keyboard, mouse, and wscons support
+
+## Guest Setup
+
+After booting with the MVME147_FB kernel, the following one-time setup is required
+on the guest to create wscons device nodes and enable the framebuffer login terminal.
+
+### 1. Create device nodes
+
+```sh
+cd /dev
+mknod ttyE0 c 210 0
+mknod wskbd0 c 211 0
+mknod wsmouse0 c 212 0
+mknod wsmouse1 c 212 1
+mknod wsmux0 c 213 0
+mknod wsmux1 c 213 1
+chmod 666 ttyE0 wskbd0 wsmouse0 wsmouse1 wsmux0 wsmux1
+```
+
+| Device | Major | Minor | Description |
+|--------|-------|-------|-------------|
+| `/dev/ttyE0` | 210 | 0 | Framebuffer terminal (wsdisplay) |
+| `/dev/wskbd0` | 211 | 0 | Keyboard |
+| `/dev/wsmouse0` | 212 | 0 | Mouse — absolute coordinates (X Window System) |
+| `/dev/wsmouse1` | 212 | 1 | Mouse — relative coordinates (gpm) |
+| `/dev/wsmux0` | 213 | 0 | Keyboard multiplexer |
+| `/dev/wsmux1` | 213 | 1 | Mouse multiplexer |
+
+### 2. Enable framebuffer login terminal
+
+Add the following line to `/etc/ttys`:
+
+```
+ttyE0   "/usr/libexec/getty Pc"   vt100   on  secure
+```
+
+Then reload:
+
+```sh
+kill -HUP 1
+```
+
+A login prompt will appear on the framebuffer window.
+
+### Console architecture
+
+- **Serial (zstty0)** — Main console. Receives kernel boot messages. Used for primary access.
+- **Framebuffer (ttyE0)** — Sub-console. Independent login terminal via wscons/wsdisplay.
+  Does not receive kernel messages (by design — serial remains the kernel console).
+
+NetBSD supports only a single kernel console device. Setting the framebuffer as console
+would disable the serial port entirely. The current design keeps both usable by making
+the framebuffer a non-console wsdisplay terminal.
+
+## X Window System
+
+The `xorg/` directory contains build scripts for the Xorg server with `wsfb` driver.
+The official NetBSD/mvme68k release does not include Xorg, so it is cross-compiled
+with patches to enable the server for this platform.
+
+Pre-built binaries are available on the
+[Releases](https://github.com/hha0x617/Em68030-Guest-NetBSD/releases) page.
+
+### Building Xorg
+
+Requires the NetBSD source (`src-netbsd-10.zip`) and X11 source (`xsrc.tgz`) in the
+same directory. The build uses a hybrid approach: pre-built binary sets for libraries
+and a cross-compiled Xorg server.
+
+```bash
+./xorg/build-xorg.sh /path/to/src-netbsd-10.zip
+```
+
+Output: `xorg/output/xserver-wsfb-mvme68k.tgz`
+
+### Installing on guest
+
+1. Transfer `xserver-wsfb-mvme68k.tgz` to the guest via CD-ROM
+2. Install X11 base sets (xbase, xcomp, xetc, xfont, xserver) from the NetBSD release
+3. Extract the Xorg server: `cd / && tar xpzf /mnt/xserver-wsfb-mvme68k.tgz`
+4. Create symlink: `ln -s /usr/X11R7/bin/Xorg /usr/X11R7/bin/X`
+5. Create `/etc/X11/xorg.conf` (see emulator docs for details)
+6. Run `startx`
 
 ## Building
 
@@ -75,6 +168,10 @@ done
 
 ```bash
 cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030fb.c \
+   /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
+cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030kbd.c \
+   /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
+cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030mouse.c \
    /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
 ```
 
