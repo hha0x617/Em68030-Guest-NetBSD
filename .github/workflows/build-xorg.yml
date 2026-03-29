@@ -215,6 +215,9 @@ jobs:
           SHORT_HASH=$(git rev-parse --short HEAD)
           TAG="${{ github.ref_name }}"
           XSERVER_FILE="xserver-wsfb-mvme68k-${SHORT_HASH}.tgz"
+          # Delete old xserver assets (keep kernel assets from the other workflow)
+          gh release view "$TAG" --json assets --jq '.assets[] | select(.name | startswith("xserver-")) | .url' 2>/dev/null | \
+            while read url; do gh api -X DELETE "$url" || true; done
           gh release upload "$TAG" "artifacts/${XSERVER_FILE}" --clobber || \
           gh release create "$TAG" "artifacts/${XSERVER_FILE}" --title "$TAG" --generate-notes
           gh release edit "$TAG" --draft=false
