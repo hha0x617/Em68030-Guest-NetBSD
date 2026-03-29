@@ -124,9 +124,11 @@ Output: `xorg/output/xserver-wsfb-mvme68k.tgz`
 
 ### Installing on guest
 
-1. Transfer `xserver-wsfb-mvme68k.tgz` to the guest via CD-ROM
+1. Transfer the Xorg server package to the guest via CD-ROM
+   - Local build: `xserver-wsfb-mvme68k.tgz`
+   - Releases download: `xserver-wsfb-mvme68k-<hash>.tgz` (filename includes commit hash)
 2. Install X11 base sets (xbase, xcomp, xetc, xfont, xserver) from the NetBSD release
-3. Extract the Xorg server: `cd / && tar xpzf /mnt/xserver-wsfb-mvme68k.tgz`
+3. Extract the Xorg server: `cd / && tar xpzf /mnt/xserver-wsfb-mvme68k*.tgz`
 4. Create symlink: `ln -s /usr/X11R7/bin/Xorg /usr/X11R7/bin/X`
 5. Create `/etc/X11/xorg.conf` (see emulator docs for details)
 6. Run `startx`
