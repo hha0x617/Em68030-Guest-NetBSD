@@ -109,3 +109,4 @@ jobs:
           KERNEL_FILE="netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
           gh release upload "$TAG" artifacts/* --clobber || \
           gh release create "$TAG" artifacts/* --title "$TAG" --generate-notes
+          gh release edit "$TAG" --draft=false

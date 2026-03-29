@@ -217,3 +217,4 @@ jobs:
           XSERVER_FILE="xserver-wsfb-mvme68k-${SHORT_HASH}.tgz"
           gh release upload "$TAG" "artifacts/${XSERVER_FILE}" --clobber || \
           gh release create "$TAG" "artifacts/${XSERVER_FILE}" --title "$TAG" --generate-notes
+          gh release edit "$TAG" --draft=false
