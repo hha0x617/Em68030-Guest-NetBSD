@@ -48,60 +48,14 @@ Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
 
 - **MVME147_FB** — Kernel configuration with framebuffer, keyboard, mouse, and wscons support
 
-## Guest Setup
+## Documentation
 
-After booting with the MVME147_FB kernel, the following one-time setup is required
-on the guest to create wscons device nodes and enable the framebuffer login terminal.
+| Guide | Description |
+|-------|-------------|
+| [Framebuffer Display Setup](docs/setup_framebuffer.md) | Device nodes, framebuffer console, and X Window System setup |
+| [フレームバッファディスプレイ セットアップ](docs/setup_framebuffer_ja.md) | 日本語版 |
 
-### 1. Create device nodes
-
-```sh
-cd /dev
-mknod ttyE0 c 210 0
-mknod wskbd0 c 211 0
-mknod wsmouse0 c 212 0
-mknod wsmouse1 c 212 1
-mknod wsmux0 c 213 0
-mknod wsmux1 c 213 1
-chmod 666 ttyE0 wskbd0 wsmouse0 wsmouse1 wsmux0 wsmux1
-```
-
-| Device | Major | Minor | Description |
-|--------|-------|-------|-------------|
-| `/dev/ttyE0` | 210 | 0 | Framebuffer terminal (wsdisplay) |
-| `/dev/wskbd0` | 211 | 0 | Keyboard |
-| `/dev/wsmouse0` | 212 | 0 | Mouse — absolute coordinates (X Window System) |
-| `/dev/wsmouse1` | 212 | 1 | Mouse — relative coordinates (gpm) |
-| `/dev/wsmux0` | 213 | 0 | Keyboard multiplexer |
-| `/dev/wsmux1` | 213 | 1 | Mouse multiplexer |
-
-### 2. Enable framebuffer login terminal
-
-Add the following line to `/etc/ttys`:
-
-```
-ttyE0   "/usr/libexec/getty Pc"   vt100   on  secure
-```
-
-Then reload:
-
-```sh
-kill -HUP 1
-```
-
-A login prompt will appear on the framebuffer window.
-
-### Console architecture
-
-- **Serial (zstty0)** — Main console. Receives kernel boot messages. Used for primary access.
-- **Framebuffer (ttyE0)** — Sub-console. Independent login terminal via wscons/wsdisplay.
-  Does not receive kernel messages (by design — serial remains the kernel console).
-
-NetBSD supports only a single kernel console device. Setting the framebuffer as console
-would disable the serial port entirely. The current design keeps both usable by making
-the framebuffer a non-console wsdisplay terminal.
-
-## X Window System
+## Building Xorg
 
 The `xorg/` directory contains build scripts for the Xorg server with `wsfb` driver.
 The official NetBSD/mvme68k release does not include Xorg, so it is cross-compiled
@@ -109,8 +63,6 @@ with patches to enable the server for this platform.
 
 Pre-built binaries are available on the
 [Releases](https://github.com/hha0x617/Em68030-Guest-NetBSD/releases) page.
-
-### Building Xorg
 
 Requires the NetBSD source (`src-netbsd-10.zip`) and X11 source (`xsrc.tgz`) in the
 same directory. The build uses a hybrid approach: pre-built binary sets for libraries
@@ -121,17 +73,6 @@ and a cross-compiled Xorg server.
 ```
 
 Output: `xorg/output/xserver-wsfb-mvme68k.tgz`
-
-### Installing on guest
-
-1. Transfer the Xorg server package to the guest via CD-ROM
-   - Local build: `xserver-wsfb-mvme68k.tgz`
-   - Releases download: `xserver-wsfb-mvme68k-<hash>.tgz` (filename includes commit hash)
-2. Install X11 base sets (xbase, xcomp, xetc, xfont, xserver) from the NetBSD release
-3. Extract the Xorg server: `cd / && tar xpzf /mnt/xserver-wsfb-mvme68k*.tgz`
-4. Create symlink: `ln -s /usr/X11R7/bin/Xorg /usr/X11R7/bin/X`
-5. Create `/etc/X11/xorg.conf` (see emulator docs for details)
-6. Run `startx`
 
 ## Building
 
