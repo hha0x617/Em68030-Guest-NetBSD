@@ -46,7 +46,29 @@ Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
 
 ### configs/
 
-- **MVME147_FB** — Kernel configuration with framebuffer, keyboard, mouse, wscons, and procfs support
+**MVME147_FB** — Kernel configuration based on GENERIC with Em68030-specific additions.
+
+**Key differences from GENERIC:**
+
+| Category | Options | Description |
+|----------|---------|-------------|
+| Target board | `options MVME147` only | GENERIC includes all mvme68k boards; MVME147_FB targets only MVME147 |
+| Framebuffer | `genfb0 at mainbus0` | Em68030 virtual framebuffer via `genfb(4)` |
+| Keyboard | `emkbd0 at mainbus0`, `wskbd* at emkbd?` | Em68030 virtual keyboard via `wskbd(4)` |
+| Mouse | `emmouse0 at mainbus0`, `wsmouse* at emmouse?` | Em68030 virtual mouse via `wsmouse(4)` |
+| wscons | `wsdisplay* at genfb?`, `pseudo-device wsmux` | Framebuffer console and input multiplexer |
+| wscons options | `WSEMUL_VT100`, `WSDISPLAY_COMPAT_USL`, `PCKBD_LAYOUT="KB_US"` | VT100 emulation, VT handling, US keyboard layout |
+| wscons colors | `WS_DEFAULT_FG=WHITE`, `WS_DEFAULT_BG=BLACK`, `WS_KERNEL_FG=GREEN` | Console color scheme |
+| File systems | `PROCFS`, `TMPFS`, `PTYFS`, `CD9660`, `KERNFS`, `MFS`, `NFS` | GENERIC has these plus others; MVME147_FB includes the most commonly needed set |
+
+**Options retained from GENERIC:**
+- `FPSP` — MC68040/68881 floating point support
+- `INET`, `INET6` — IPv4/IPv6 networking
+- `WAPBL` — Write-ahead physical block logging (journaling for FFS)
+- `COMPAT_AOUT_M68K` + `compat_netbsd09.config` — Binary compatibility
+- SCSI subsystem (`wdsc0`, `sd*`, `cd*`) — MVME147 WD33C93 SCSI controller
+- Network (`le0 at pcc?`) — MVME147 AMD LANCE Ethernet
+- Serial (`zsc*`, `zstty*`) — Z8530 SCC serial console
 
 ## Documentation
 
