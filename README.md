@@ -46,7 +46,7 @@ Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
 
 ### configs/
 
-- **MVME147_FB** — Kernel configuration with framebuffer, keyboard, mouse, and wscons support
+- **MVME147_FB** — Kernel configuration with framebuffer, keyboard, mouse, wscons, and procfs support
 
 ## Documentation
 
@@ -54,6 +54,25 @@ Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
 |-------|-------------|
 | [Framebuffer Display Setup](docs/setup_framebuffer.md) | Device nodes, framebuffer console, and X Window System setup |
 | [フレームバッファディスプレイ セットアップ](docs/setup_framebuffer_ja.md) | 日本語版 |
+
+## Guest Setup
+
+### Enable procfs
+
+The MVME147_FB kernel includes `PROCFS` support. To mount it:
+
+```sh
+mkdir -p /proc
+mount -t procfs procfs /proc
+```
+
+To mount automatically at boot, add to `/etc/fstab`:
+
+```
+procfs  /proc  procfs  rw  0  0
+```
+
+Some tools (e.g., `top`, `ps aux`, certain pkgsrc packages) require `/proc` to be mounted.
 
 ## Building Xorg
 
