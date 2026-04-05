@@ -128,6 +128,9 @@ jobs:
           - **${KERNEL_FILE}** — Kernel image (load via File → Open ELF)
           - **xserver-wsfb-mvme68k-${SHORT_HASH}.tgz** — Xorg server with wsfb driver (uploaded by separate workflow)
 
+          ### Security
+          - Virus scan: **Passed** (ClamAV, signatures updated at build time)
+
           ### Source Code (2-clause BSD)
           The kernel is built from NetBSD ${{ env.NETBSD_VERSION }} source with patches and drivers from this repository:
           - **Patches**: [patches/](https://github.com/${{ github.repository }}/tree/${TAG}/patches)
