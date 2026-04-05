@@ -2,7 +2,6 @@ name: Build NetBSD Kernel
 
 on:
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -104,12 +103,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SHORT_HASH=$(git rev-parse --short HEAD)
           TAG="${{ github.ref_name }}"
-          KERNEL_FILE="netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
-          # Delete old kernel assets (keep xserver assets from the other workflow)
-          gh release view "$TAG" --json assets --jq '.assets[] | select(.name | startswith("netbsd-")) | .url' 2>/dev/null | \
-            while read url; do gh api -X DELETE "$url" || true; done
-          gh release upload "$TAG" artifacts/* --clobber || \
           gh release create "$TAG" artifacts/* --title "$TAG" --generate-notes
-          gh release edit "$TAG" --draft=false

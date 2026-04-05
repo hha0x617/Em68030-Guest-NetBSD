@@ -2,7 +2,6 @@ name: Build Xorg Server (wsfb)
 
 on:
   push:
-    branches: [main]
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -207,7 +206,7 @@ jobs:
           name: xserver-wsfb-mvme68k
           path: artifacts/
 
-      - name: Create GitHub Release
+      - name: Upload to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -215,9 +214,12 @@ jobs:
           SHORT_HASH=$(git rev-parse --short HEAD)
           TAG="${{ github.ref_name }}"
           XSERVER_FILE="xserver-wsfb-mvme68k-${SHORT_HASH}.tgz"
-          # Delete old xserver assets (keep kernel assets from the other workflow)
-          gh release view "$TAG" --json assets --jq '.assets[] | select(.name | startswith("xserver-")) | .url' 2>/dev/null | \
-            while read url; do gh api -X DELETE "$url" || true; done
-          gh release upload "$TAG" "artifacts/${XSERVER_FILE}" --clobber || \
-          gh release create "$TAG" "artifacts/${XSERVER_FILE}" --title "$TAG" --generate-notes
-          gh release edit "$TAG" --draft=false
+          # Wait for kernel workflow to create the release (up to 10 minutes)
+          for i in $(seq 1 60); do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              break
+            fi
+            echo "Waiting for release to be created by kernel workflow... ($i)"
+            sleep 10
+          done
+          gh release upload "$TAG" "artifacts/${XSERVER_FILE}" --clobber
