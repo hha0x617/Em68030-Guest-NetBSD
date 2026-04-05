@@ -103,5 +103,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          SHORT_HASH=$(git rev-parse --short HEAD)
           TAG="${{ github.ref_name }}"
-          gh release create "$TAG" artifacts/* --title "$TAG" --generate-notes
+          KERNEL_FILE="netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
+          gh release create "$TAG" artifacts/* --title "$TAG" --notes "$(cat <<EOF
+          ## Em68030 Guest NetBSD ${TAG}
+
+          Pre-built NetBSD ${{ env.NETBSD_VERSION }} kernel for the Em68030 emulator.
+
+          ### Assets
+          - **${KERNEL_FILE}** — Kernel image (load via File → Open ELF)
+          - **xserver-wsfb-mvme68k-${SHORT_HASH}.tgz** — Xorg server with wsfb driver (uploaded by separate workflow)
+
+          ### Source Code (2-clause BSD)
+          The kernel is built from NetBSD ${{ env.NETBSD_VERSION }} source with patches and drivers from this repository:
+          - **Patches**: [patches/](https://github.com/${{ github.repository }}/tree/${TAG}/patches)
+          - **Drivers**: [drivers/](https://github.com/${{ github.repository }}/tree/${TAG}/drivers)
+          - **Config**: [configs/${{ env.KERNEL_CONFIG }}](https://github.com/${{ github.repository }}/blob/${TAG}/configs/${{ env.KERNEL_CONFIG }})
+          - **Build workflow**: [.github/workflows/build.yml](https://github.com/${{ github.repository }}/blob/${TAG}/.github/workflows/build.yml)
+          EOF
+          )"
