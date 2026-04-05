@@ -52,6 +52,7 @@ Download `netbsd-*` and load it in the emulator via **File > Open ELF**.
 
 | Guide | Description |
 |-------|-------------|
+| [Guest Setup](#guest-setup) | procfs and other one-time guest configuration |
 | [Framebuffer Display Setup](docs/setup_framebuffer.md) | Device nodes, framebuffer console, and X Window System setup |
 | [フレームバッファディスプレイ セットアップ](docs/setup_framebuffer_ja.md) | 日本語版 |
 
