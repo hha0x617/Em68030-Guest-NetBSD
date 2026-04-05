@@ -91,6 +91,19 @@ jobs:
           cp "$NETBSD_BIN" "artifacts/netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
           ls -la artifacts/
 
+      - name: Virus scan artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          sudo apt-get update && sudo apt-get install -y clamav
+          sudo freshclam || true
+          echo "Scanning artifacts..."
+          clamscan --infected --recursive artifacts/
+          if [ $? -eq 1 ]; then
+            echo "::error::Virus detected in artifacts"
+            exit 1
+          fi
+          echo "Scan passed: no threats detected."
+
       - name: Upload artifact
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4

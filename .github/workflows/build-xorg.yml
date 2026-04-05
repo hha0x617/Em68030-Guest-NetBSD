@@ -200,6 +200,18 @@ jobs:
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
 
+      - name: Virus scan artifacts
+        run: |
+          sudo apt-get update && sudo apt-get install -y clamav
+          sudo freshclam || true
+          echo "Scanning artifacts..."
+          clamscan --infected --recursive artifacts/
+          if [ $? -eq 1 ]; then
+            echo "::error::Virus detected in artifacts"
+            exit 1
+          fi
+          echo "Scan passed: no threats detected."
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
