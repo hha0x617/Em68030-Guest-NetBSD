@@ -31,7 +31,7 @@ jobs:
 
       - name: Cache NetBSD base source
         id: cache-src
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
         with:
           path: ~/netbsd-src
           key: netbsd-src-${{ env.NETBSD_VERSION }}
@@ -49,7 +49,7 @@ jobs:
 
       - name: Cache NetBSD X11 source
         id: cache-xsrc
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
         with:
           path: ~/netbsd-xsrc
           key: netbsd-xsrc-${{ env.NETBSD_VERSION }}
@@ -67,7 +67,7 @@ jobs:
 
       - name: Cache cross-tools (X11)
         id: cache-tools-x11
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
         with:
           path: ~/netbsd-tools-x11
           key: netbsd-tools-x11-${{ env.NETBSD_VERSION }}-mvme68k
