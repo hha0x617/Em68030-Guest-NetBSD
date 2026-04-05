@@ -4,8 +4,8 @@
 
 Guest-side NetBSD kernel patches, drivers, and configurations for the
 Em68030 MC68030/MVME147 emulator
-([C++/WinUI3](https://github.com/hha0x617/Em68030_WinUI3Cpp),
-[C#/WPF](https://github.com/hha0x617/Em68030_CsWPF)).
+([Em68030_WinUI3Cpp](https://github.com/hha0x617/Em68030_WinUI3Cpp),
+[Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF)).
 
 ## License
 
