@@ -39,10 +39,15 @@ jobs:
           mkdir -p ~/netbsd-src
           cd ~/netbsd-src
           BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
+          curl -sL "${BASE_URL}/SHA512" -o SHA512
           for tarball in src.tgz syssrc.tgz sharesrc.tgz gnusrc.tgz; do
             echo "Downloading ${tarball}..."
-            curl -sL "${BASE_URL}/${tarball}" | tar xzf - --strip-components=2
+            curl -sLO "${BASE_URL}/${tarball}"
+            grep " ${tarball}$" SHA512 | sha512sum -c -
+            tar xzf "${tarball}" --strip-components=2
+            rm "${tarball}"
           done
+          rm SHA512
 
       - name: Cache cross-tools
         id: cache-tools
