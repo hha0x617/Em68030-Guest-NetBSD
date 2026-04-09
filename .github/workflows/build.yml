@@ -125,6 +125,7 @@ jobs:
           SHORT_HASH=$(git rev-parse --short HEAD)
           TAG="${{ github.ref_name }}"
           KERNEL_FILE="netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
+          gh release delete "$TAG" --yes 2>/dev/null || true
           gh release create "$TAG" artifacts/* --title "$TAG" --notes "$(cat <<EOF
           ## Em68030 Guest NetBSD ${TAG}
 
