@@ -133,7 +133,24 @@ jobs:
 
           ### Assets
           - **${KERNEL_FILE}** — Kernel image (load via File → Open ELF)
-          - **xserver-wsfb-mvme68k-${SHORT_HASH}.tgz** — Xorg server with wsfb driver (uploaded by separate workflow)
+          - **xserver-wsfb-mvme68k-${SHORT_HASH}.tgz** — Xorg server with wsfb driver (tgz archive)
+          - **xserver-wsfb-mvme68k-${SHORT_HASH}.iso** — Xorg server with wsfb driver (ISO image, mount as SCSI CD-ROM)
+
+          ### Installing Xorg server
+          **Option A: ISO image (recommended)**
+          Load \`xserver-wsfb-mvme68k-${SHORT_HASH}.iso\` as SCSI CD-ROM in emulator settings, then:
+          \`\`\`bash
+          mount -t cd9660 /dev/cd0a /mnt
+          cp /mnt/Xorg /usr/X11R7/bin/
+          cp -R /mnt/modules/ /usr/X11R7/lib/
+          umount /mnt
+          \`\`\`
+
+          **Option B: tgz archive**
+          Transfer \`xserver-wsfb-mvme68k-${SHORT_HASH}.tgz\` to the guest and extract:
+          \`\`\`bash
+          tar xzpf xserver-wsfb-mvme68k-*.tgz -C /
+          \`\`\`
 
           ### Security
           - Virus scan: **Passed** (ClamAV, signatures updated at build time)
