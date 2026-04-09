@@ -208,6 +208,20 @@ jobs:
         env:
           GITHUB_WORKSPACE: ${{ github.workspace }}
 
+      - name: Create Xserver ISO
+        run: |
+          sudo apt-get install -y genisoimage
+          cd ~/netbsd-src/obj/destdir.mvme68k
+          SHORT_HASH=$(cd $GITHUB_WORKSPACE && git rev-parse --short HEAD)
+          mkdir -p /tmp/iso-staging
+          cp -a ./usr/X11R7/bin/Xorg /tmp/iso-staging/
+          cp -a ./usr/X11R7/lib/modules/ /tmp/iso-staging/
+          genisoimage -o $GITHUB_WORKSPACE/artifacts/xserver-wsfb-mvme68k-${SHORT_HASH}.iso \
+            -R -J /tmp/iso-staging/
+          echo "ISO created: $(du -h $GITHUB_WORKSPACE/artifacts/xserver-wsfb-mvme68k-${SHORT_HASH}.iso | cut -f1)"
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+
       - name: Virus scan artifacts
         run: |
           sudo apt-get update && sudo apt-get install -y clamav
@@ -243,4 +257,5 @@ jobs:
             echo "Waiting for release to be created by kernel workflow... ($i)"
             sleep 10
           done
-          gh release upload "$TAG" "artifacts/${XSERVER_FILE}" --clobber
+          XSERVER_ISO="xserver-wsfb-mvme68k-${SHORT_HASH}.iso"
+          gh release upload "$TAG" "artifacts/${XSERVER_FILE}" "artifacts/${XSERVER_ISO}" --clobber
