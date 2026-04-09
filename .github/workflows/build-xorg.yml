@@ -213,9 +213,9 @@ jobs:
           sudo apt-get install -y genisoimage
           cd ~/netbsd-src/obj/destdir.mvme68k
           SHORT_HASH=$(cd $GITHUB_WORKSPACE && git rev-parse --short HEAD)
-          mkdir -p /tmp/iso-staging
-          cp -a ./usr/X11R7/bin/Xorg /tmp/iso-staging/
-          cp -a ./usr/X11R7/lib/modules/ /tmp/iso-staging/
+          mkdir -p /tmp/iso-staging/usr/X11R7/bin /tmp/iso-staging/usr/X11R7/lib
+          cp -a ./usr/X11R7/bin/Xorg /tmp/iso-staging/usr/X11R7/bin/
+          cp -a ./usr/X11R7/lib/modules/ /tmp/iso-staging/usr/X11R7/lib/
           genisoimage -o $GITHUB_WORKSPACE/artifacts/xserver-wsfb-mvme68k-${SHORT_HASH}.iso \
             -R -J /tmp/iso-staging/
           echo "ISO created: $(du -h $GITHUB_WORKSPACE/artifacts/xserver-wsfb-mvme68k-${SHORT_HASH}.iso | cut -f1)"

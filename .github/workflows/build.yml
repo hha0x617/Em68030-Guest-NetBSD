@@ -141,15 +141,16 @@ jobs:
           Load \`xserver-wsfb-mvme68k-${SHORT_HASH}.iso\` as SCSI CD-ROM in emulator settings, then:
           \`\`\`bash
           mount -t cd9660 /dev/cd0a /mnt
-          cp /mnt/Xorg /usr/X11R7/bin/
-          cp -R /mnt/modules/ /usr/X11R7/lib/
+          cp -R /mnt/usr /
           umount /mnt
+          ln -sf /usr/X11R7/bin/Xorg /usr/X11R7/bin/X
           \`\`\`
 
           **Option B: tgz archive**
           Transfer \`xserver-wsfb-mvme68k-${SHORT_HASH}.tgz\` to the guest and extract:
           \`\`\`bash
           tar xzpf xserver-wsfb-mvme68k-*.tgz -C /
+          ln -sf /usr/X11R7/bin/Xorg /usr/X11R7/bin/X
           \`\`\`
 
           ### Security
