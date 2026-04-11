@@ -185,3 +185,30 @@ cd /path/to/netbsd-10/src
 - [Em68030_WinUI3Cpp](https://github.com/hha0x617/Em68030_WinUI3Cpp) — エミュレータ (C++/WinUI3)
 - [Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF) — エミュレータ (C#/WPF)
 - [Em68030-Guest-Linux](https://github.com/hha0x617/Em68030-Guest-Linux) — Linux ゲストコンポーネント
+
+## 謝辞
+
+このプロジェクトは、NetBSD/mvme68k を現代のシステム上で使用可能に保ち続けている
+NetBSD コミュニティの継続的な活動に依存しています。以下のプロジェクトとその
+メンテナーの方々に、心より感謝申し上げます:
+
+- **The NetBSD Project** — 「もちろん NetBSD は動きます (Of course it runs NetBSD)」
+  という長年の姿勢と、NetBSD/mvme68k をビルド・テスト・リリースし続けて
+  いただいていることに感謝します。このリポジトリの NetBSD カーネルドライバ
+  (`em68030fb`, `em68030kbd`, `em68030mouse`) は、NetBSD の `wsdisplay` / `wsfb` /
+  `wskbd` / `wsmouse` フレームワーク上に実装されていますが、これらのフレームワーク自体も
+  NetBSD ドライバコミュニティの長年の共同作業の成果です。
+  https://www.netbsd.org/ports/mvme68k/
+
+- **`port-mvme68k` のメンテナーの方々** — カーネルの継続的な変更、pkgsrc の更新、
+  ツールチェインの進化に対応しつつ mvme68k ポートを機能させ続けていただいていることに
+  感謝します。皆様の活動なしには、このエミュレータの NetBSD ゲストは存在しません。
+
+- **X.Org Foundation** — Xorg サーバおよび wsfb ドライバに感謝します。このリポジトリは
+  `xorg/` 以下の設定ファイルに加えて、NetBSD/mvme68k 用にビルドした Xorg バイナリを
+  Releases ページで配布しています。エミュレート環境の m68k マシン上で X Window System
+  を動作させられるのは、Xorg コミュニティが珍しいアーキテクチャやフレームバッファ
+  デバイスをサポート対象として扱ってくださっているからです。
+  https://www.x.org/wiki/
+
+皆様の継続的な活動によって、このプロジェクトが成立しています。

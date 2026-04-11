@@ -185,3 +185,29 @@ Load it in the emulator via **File > Open ELF**.
 - [Em68030_WinUI3Cpp](https://github.com/hha0x617/Em68030_WinUI3Cpp) — Emulator (C++/WinUI3)
 - [Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF) — Emulator (C#/WPF)
 - [Em68030-Guest-Linux](https://github.com/hha0x617/Em68030-Guest-Linux) — Linux guest components
+
+## Acknowledgments
+
+This project depends on the continued effort of the NetBSD community to keep
+NetBSD/mvme68k usable on modern systems. We would like to express our sincere
+thanks to:
+
+- **The NetBSD Project** — for its long-standing commitment to "Of course it runs
+  NetBSD" and for continuing to build, test, and release NetBSD/mvme68k. The kernel
+  drivers in this repository (`em68030fb`, `em68030kbd`, `em68030mouse`) are
+  implemented against NetBSD's `wsdisplay` / `wsfb` / `wskbd` / `wsmouse` frameworks,
+  which are themselves the product of years of collaborative work by the NetBSD
+  driver community. See https://www.netbsd.org/ports/mvme68k/
+
+- **The `port-mvme68k` maintainers** — for keeping the mvme68k port functional
+  against the moving target of kernel changes, pkgsrc updates, and evolving
+  toolchains. Without their work, this emulator's NetBSD guest would not exist.
+
+- **The X.Org Foundation** — for the Xorg server and the wsfb driver. This
+  repository provides pre-built Xorg binaries for NetBSD/mvme68k on its Releases
+  page, in addition to the configuration files under `xorg/`. Running X Window
+  System on an emulated m68k machine is possible only because the Xorg community
+  treats unusual architectures and framebuffer devices as supported targets. See
+  https://www.x.org/wiki/
+
+Their continuous effort is what makes this project possible.
