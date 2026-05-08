@@ -15,6 +15,16 @@ Em68030 MC68030/MVME147 エミュレータ
 ([Em68030_WinUI3Cpp](https://github.com/hha0x617/Em68030_WinUI3Cpp),
 [Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF))。
 
+リリース成果物 `xserver-wsfb-mvme68k-*.tgz` には NetBSD 上流の
+`xsrc` ツリーからビルドされた Xorg バイナリが含まれます。これら
+のコンポーネントは元の MIT / Xorg ライセンスを維持しています。
+正式なライセンス本文は、ビルドスクリプトが取得元としている上流
+NetBSD `xsrc` 配布
+([cdn.netbsd.org/.../xsrc.tgz](https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz))
+を参照してください。現時点ではバイナリ tarball 内に `COPYING` /
+license ファイルは同梱されていません — 同梱対応は follow-up と
+して扱います。
+
 ## ビルド済みバイナリ
 
 ビルド済みカーネルイメージは
@@ -212,3 +222,9 @@ NetBSD コミュニティの継続的な活動に依存しています。以下�
   https://www.x.org/wiki/
 
 皆様の継続的な活動によって、このプロジェクトが成立しています。
+
+## 貢献とポリシー
+
+- 貢献ワークフロー: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- 行動規範: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)（Contributor Covenant 2.1 準拠）
+- セキュリティ: [`SECURITY.md`](SECURITY.md)
