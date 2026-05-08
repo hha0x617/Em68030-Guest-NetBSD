@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/hha0x617/Em68030-Guest-NetBSD/security/advisories/new
+    about: Please report security issues privately via Private Vulnerability Reporting (see SECURITY.md).
+  - name: Upstream NetBSD issue
+    url: https://www.netbsd.org/support/send-pr.html
+    about: Bugs in upstream NetBSD itself (not in this repo's drivers / patches) belong to the NetBSD project, not here.
+  - name: Upstream Xorg issue
+    url: https://gitlab.freedesktop.org/xorg/xserver/-/issues
+    about: Bugs in the Xorg server / drivers themselves (not in this repo's wsfb integration) belong to upstream Xorg.
+  - name: Emulator (em68030) issue
+    url: https://github.com/hha0x617/Em68030_CsWPF/issues/new/choose
+    about: If the bug is in the emulator host (CPU emulation, devices, settings UI) rather than the guest NetBSD build, file it on the em68030 repos.

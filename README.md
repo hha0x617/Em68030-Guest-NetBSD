@@ -15,6 +15,16 @@ The emulator itself is licensed under Apache License 2.0 in separate repositorie
 ([Em68030_WinUI3Cpp](https://github.com/hha0x617/Em68030_WinUI3Cpp),
 [Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF)).
 
+The release artifact `xserver-wsfb-mvme68k-*.tgz` includes Xorg
+binaries built from the upstream NetBSD `xsrc` tree.  Those
+components retain their original MIT / Xorg license; for the
+authoritative license text, see the upstream NetBSD `xsrc`
+distribution
+([cdn.netbsd.org/.../xsrc.tgz](https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz))
+that the build script downloads at build time.  The COPYING /
+license files are not currently bundled inside the binary
+tarball — adding them is tracked as a follow-up.
+
 ## Pre-built Binaries
 
 Pre-built kernel images are available on the
@@ -211,3 +221,9 @@ thanks to:
   https://www.x.org/wiki/
 
 Their continuous effort is what makes this project possible.
+
+## Contributing and Policies
+
+- Contribution workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- Code of Conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) (Contributor Covenant 2.1)
+- Security: [`SECURITY.md`](SECURITY.md)
