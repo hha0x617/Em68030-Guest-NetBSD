@@ -27,7 +27,7 @@ jobs:
 
       - name: Cache NetBSD source
         id: cache-src
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ~/netbsd-src
           key: netbsd-src-${{ env.NETBSD_VERSION }}-${{ hashFiles('patches/*.patch') }}
@@ -51,7 +51,7 @@ jobs:
 
       - name: Cache cross-tools
         id: cache-tools
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ~/netbsd-tools
           key: netbsd-tools-${{ env.NETBSD_VERSION }}-mvme68k-${{ hashFiles('patches/*.patch', 'configs/*') }}
