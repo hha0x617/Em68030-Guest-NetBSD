@@ -42,9 +42,11 @@ jobs:
           mkdir -p ~/netbsd-src
           cd ~/netbsd-src
           BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
-          # See build.yml for the rationale on `--fail` and `--retry`.
+          # See build.yml for the rationale on `--fail`, `--retry`, and
+          # the BSD-to-GNU SHA512 format conversion.
           CURL_OPTS="--retry 5 --retry-delay 10 --retry-all-errors --fail"
           curl -sL $CURL_OPTS "${BASE_URL}/SHA512" -o SHA512
+          sed -i 's/^SHA512 (\([^)]*\)) = \(.*\)$/\2  \1/' SHA512
           for tarball in src.tgz syssrc.tgz sharesrc.tgz gnusrc.tgz; do
             echo "Downloading ${tarball}..."
             curl -sLO $CURL_OPTS "${BASE_URL}/${tarball}"
@@ -70,7 +72,11 @@ jobs:
           CURL_OPTS="--retry 5 --retry-delay 10 --retry-all-errors --fail"
           echo "Downloading xsrc.tgz..."
           curl -sLO $CURL_OPTS "${BASE_URL}/xsrc.tgz"
-          curl -sL $CURL_OPTS "${BASE_URL}/SHA512" | grep " xsrc.tgz$" | sha512sum -c -
+          # NetBSD ships SHA512 in BSD digest format; convert to GNU format
+          # before piping to `sha512sum -c`.  See build.yml for context.
+          curl -sL $CURL_OPTS "${BASE_URL}/SHA512" \
+            | sed -n 's/^SHA512 (\([^)]*\)) = \(.*\)$/\2  \1/p' \
+            | grep " xsrc.tgz$" | sha512sum -c -
           tar xzf xsrc.tgz --strip-components=1
           rm xsrc.tgz
 
