@@ -5,6 +5,16 @@ on:
     tags: ['v*']
   pull_request:
     branches: [main]
+    # Skip the kernel build for changes that can't affect it.  Mirrors
+    # the equivalent paths-filter on `build-xorg.yml`.
+    paths:
+      - 'configs/**'
+      - 'drivers/**'
+      - 'patches/**'
+      - 'docker/**'
+      - 'build.sh'
+      - 'build.ps1'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 env:
@@ -39,10 +49,16 @@ jobs:
           mkdir -p ~/netbsd-src
           cd ~/netbsd-src
           BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
-          curl -sL "${BASE_URL}/SHA512" -o SHA512
+          # `--fail` makes curl exit non-zero on HTTP error pages (cdn.netbsd.org
+          # has been observed to silently return HTML for non-2xx responses,
+          # which previously polluted the SHA512 file and made `sha512sum -c`
+          # error out at a misleading point).  `--retry` rides through transient
+          # CDN flakes (curl exit 18 / partial downloads).
+          CURL_OPTS="--retry 5 --retry-delay 10 --retry-all-errors --fail"
+          curl -sL $CURL_OPTS "${BASE_URL}/SHA512" -o SHA512
           for tarball in src.tgz syssrc.tgz sharesrc.tgz gnusrc.tgz; do
             echo "Downloading ${tarball}..."
-            curl -sLO "${BASE_URL}/${tarball}"
+            curl -sLO $CURL_OPTS "${BASE_URL}/${tarball}"
             grep " ${tarball}$" SHA512 | sha512sum -c -
             tar xzf "${tarball}" --strip-components=2
             rm "${tarball}"

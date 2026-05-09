@@ -42,10 +42,12 @@ jobs:
           mkdir -p ~/netbsd-src
           cd ~/netbsd-src
           BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
-          curl -sL "${BASE_URL}/SHA512" -o SHA512
+          # See build.yml for the rationale on `--fail` and `--retry`.
+          CURL_OPTS="--retry 5 --retry-delay 10 --retry-all-errors --fail"
+          curl -sL $CURL_OPTS "${BASE_URL}/SHA512" -o SHA512
           for tarball in src.tgz syssrc.tgz sharesrc.tgz gnusrc.tgz; do
             echo "Downloading ${tarball}..."
-            curl -sLO "${BASE_URL}/${tarball}"
+            curl -sLO $CURL_OPTS "${BASE_URL}/${tarball}"
             grep " ${tarball}$" SHA512 | sha512sum -c -
             tar xzf "${tarball}" --strip-components=2
             rm "${tarball}"
@@ -65,9 +67,10 @@ jobs:
           mkdir -p ~/netbsd-xsrc
           cd ~/netbsd-xsrc
           BASE_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/source/sets"
+          CURL_OPTS="--retry 5 --retry-delay 10 --retry-all-errors --fail"
           echo "Downloading xsrc.tgz..."
-          curl -sLO "${BASE_URL}/xsrc.tgz"
-          curl -sL "${BASE_URL}/SHA512" | grep " xsrc.tgz$" | sha512sum -c -
+          curl -sLO $CURL_OPTS "${BASE_URL}/xsrc.tgz"
+          curl -sL $CURL_OPTS "${BASE_URL}/SHA512" | grep " xsrc.tgz$" | sha512sum -c -
           tar xzf xsrc.tgz --strip-components=1
           rm xsrc.tgz
 
@@ -140,9 +143,10 @@ jobs:
           DESTDIR=$(pwd)/obj/destdir.mvme68k
           mkdir -p "$DESTDIR"
           SETS_URL="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${{ env.NETBSD_VERSION }}/mvme68k/binary/sets"
+          CURL_OPTS="--retry 5 --retry-delay 10 --retry-all-errors --fail"
           for set in base comp xbase xcomp; do
             echo "Downloading ${set}.tgz..."
-            curl -sL "${SETS_URL}/${set}.tgz" | tar xpzf - -C "$DESTDIR"
+            curl -sL $CURL_OPTS "${SETS_URL}/${set}.tgz" | tar xpzf - -C "$DESTDIR"
           done
           echo "Sets installed to $DESTDIR"
 
