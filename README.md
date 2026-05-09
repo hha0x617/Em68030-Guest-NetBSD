@@ -7,6 +7,15 @@ Em68030 MC68030/MVME147 emulator
 ([Em68030_WinUI3Cpp](https://github.com/hha0x617/Em68030_WinUI3Cpp),
 [Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF)).
 
+*The repository-specific assets — the `em68030fb` / `em68030input`
+drivers under `drivers/`, the kernel patches under `patches/`, the
+kernel configs under `configs/`, the Xorg build glue under `xorg/`,
+the Docker / build scripts (`docker/`, `build.sh`, `build.ps1`), and
+the GitHub Actions workflows — are authored through vibe coding with
+[Claude Code](https://docs.anthropic.com/en/docs/claude-code).
+Upstream NetBSD source (kernel and `xsrc`) is **not** AI-generated;
+it is fetched verbatim from cdn.netbsd.org at build time.*
+
 ## License
 
 This repository is licensed under the 2-clause BSD license. See [LICENSE](LICENSE) for details.

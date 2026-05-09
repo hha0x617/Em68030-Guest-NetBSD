@@ -7,6 +7,15 @@ Em68030 MC68030/MVME147 エミュレータ
 [Em68030_CsWPF](https://github.com/hha0x617/Em68030_CsWPF))
 用の NetBSD ゲスト側カーネルパッチ、ドライバ、設定ファイルです。
 
+*リポジトリ固有のアセット (`drivers/` 以下の `em68030fb` /
+`em68030input` ドライバ、`patches/` のカーネルパッチ、`configs/` の
+カーネル設定、`xorg/` の Xorg ビルドスクリプト、`docker/` および
+`build.sh` / `build.ps1` のビルドスクリプト、GitHub Actions
+ワークフロー) は [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
+との vibe coding で開発しています。上流の NetBSD ソース (カーネル
+および `xsrc`) は AI 生成ではありません — ビルド時に
+cdn.netbsd.org からそのまま取得しています。*
+
 ## ライセンス
 
 本リポジトリは 2-clause BSD ライセンスでライセンスされています。詳細は [LICENSE](LICENSE) を参照してください。
