@@ -96,10 +96,20 @@ echo "Source dir: $SRCDIR"
 
 echo "--- Applying patches ---"
 cd "$SRCDIR"
+NETBSD_MAJOR="${NETBSD_VERSION%%.*}"
 for patch in /build/patches/*.patch; do
+    [ -e "$patch" ] || continue
     echo "Applying $(basename $patch)..."
     patch -p1 -N < "$patch" || true
 done
+VER_DIR="/build/patches/netbsd-${NETBSD_MAJOR}"
+if [ -d "$VER_DIR" ]; then
+    for patch in "$VER_DIR"/*.patch; do
+        [ -e "$patch" ] || continue
+        echo "Applying netbsd-${NETBSD_MAJOR}/$(basename $patch)..."
+        patch -p1 -N < "$patch" || true
+    done
+fi
 
 echo "--- Copying driver source ---"
 cp /build/drivers/em68030fb/em68030fb.c sys/arch/mvme68k/dev/

@@ -29,6 +29,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Derive NETBSD_MAJOR
+        id: nbver
+        run: |
+          MAJOR="${NETBSD_VERSION%%.*}"
+          echo "major=$MAJOR" >> "$GITHUB_OUTPUT"
+          echo "NETBSD_MAJOR=$MAJOR" >> "$GITHUB_ENV"
+          echo "Using NetBSD ${NETBSD_VERSION} (major ${MAJOR})"
+
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev curl
 
@@ -102,6 +110,22 @@ jobs:
           ln -sfn ~/netbsd-xsrc/xsrc ~/xsrc
           ls -ld ~/xsrc
           ls ~/xsrc/ | head -5
+
+      # --- Apply version-specific NetBSD patches (cross-tool fixes etc.) ---
+
+      - name: Apply NetBSD version-specific patches
+        run: |
+          cd ~/netbsd-src
+          VER_DIR="$GITHUB_WORKSPACE/patches/netbsd-${NETBSD_MAJOR}"
+          if [ -d "$VER_DIR" ]; then
+            for patch in "$VER_DIR"/*.patch; do
+              [ -e "$patch" ] || continue
+              echo "Applying netbsd-${NETBSD_MAJOR}/$(basename "$patch")..."
+              patch -p1 -N < "$patch" || true
+            done
+          else
+            echo "No version-specific patches for netbsd-${NETBSD_MAJOR}"
+          fi
 
       # --- Apply Xorg patches ---
 
