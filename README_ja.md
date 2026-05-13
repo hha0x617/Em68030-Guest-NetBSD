@@ -28,9 +28,10 @@ cdn.netbsd.org からそのまま取得しています。*
 `xsrc` ツリーからビルドされた Xorg バイナリが含まれます。これら
 のコンポーネントは元の MIT / Xorg ライセンスを維持しています。
 正式なライセンス本文は、ビルドスクリプトが取得元としている上流
-NetBSD `xsrc` 配布
-([cdn.netbsd.org/.../xsrc.tgz](https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz))
-を参照してください。現時点ではバイナリ tarball 内に `COPYING` /
+NetBSD `xsrc` 配布 (`cdn.netbsd.org/pub/NetBSD/NetBSD-<VER>/source/sets/xsrc.tgz`
+— 現行 CI 成果物は
+[NetBSD 10.1](https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz)
+ベース) を参照してください。現時点ではバイナリ tarball 内に `COPYING` /
 license ファイルは同梱されていません — 同梱対応は follow-up と
 して扱います。
 
@@ -120,6 +121,24 @@ procfs  /proc  procfs  rw  0  0
 
 一部のツール（例: `top`, `ps aux`, 一部の pkgsrc パッケージ）は `/proc` のマウントが必要です。
 
+## 対応 NetBSD バージョン
+
+ビルド基盤は `--netbsd-version` フラグ (もしくは `NETBSD_VERSION` 環境変数)
+を受け付け、以下のバージョンを想定しています:
+
+- **NetBSD 10.1** — デフォルト。エンドツーエンド検証済 (CI 成果物は
+  [Releases](https://github.com/hha0x617/Em68030-Guest-NetBSD/releases)
+  ページにあります)。
+- **NetBSD 11** — `netbsd-11` ソースブランチに対してパッチがクリーンに
+  適用でき、ドライバ KPI も一致することを確認済。stable 11.0 はまだ
+  公開されていません (最新は `11.0_RC4`)。cdn.netbsd.org に最終 11.0
+  ソースセットが揃った時点で CI 成果物も移行します。それまでは
+  `workflow_dispatch` の `netbsd_version: 11.0_RC4` 入力で明示的に
+  指定してビルドできます。
+
+以下の `<VER>` は `cdn.netbsd.org/pub/NetBSD/NetBSD-<VER>/` のディレクトリ
+名と同じです (例: `10.1`, `11.0`, `11.0_RC4`)。
+
 ## Xorg のビルド
 
 `xorg/` ディレクトリには `wsfb` ドライバ付き Xorg サーバーのビルドスクリプトが含まれています。
@@ -129,12 +148,14 @@ procfs  /proc  procfs  rw  0  0
 ビルド済みバイナリは
 [Releases](https://github.com/hha0x617/Em68030-Guest-NetBSD/releases) ページで入手できます。
 
-NetBSD ソース (`src-netbsd-10.zip`) と X11 ソース (`xsrc.tgz`) が同じディレクトリに必要です。
-ビルドはハイブリッドアプローチを使用: ライブラリにはビルド済みバイナリセット、
-Xorg サーバーはクロスコンパイルします。
+NetBSD ソース (`src-netbsd-<MAJOR>.zip`、`MAJOR` は `10` または `11`) と X11
+ソース (`xsrc.tgz`) が同じディレクトリに必要です。ビルドはハイブリッド
+アプローチを使用: ライブラリにはビルド済みバイナリセット、Xorg サーバーは
+クロスコンパイルします。
 
 ```bash
-./xorg/build-xorg.sh /path/to/src-netbsd-10.zip
+./xorg/build-xorg.sh --netbsd-version 10.1     /path/to/src-netbsd-10.zip
+./xorg/build-xorg.sh --netbsd-version 11.0_RC4 /path/to/src-netbsd-11.zip
 ```
 
 出力: `xorg/output/xserver-wsfb-mvme68k.tgz`
@@ -143,30 +164,33 @@ Xorg サーバーはクロスコンパイルします。
 
 ### Docker による簡易ビルド（推奨）
 
-Docker と NetBSD ソース zip (`src-netbsd-10.zip`) が必要です。
+Docker と NetBSD ソース zip (`src-netbsd-<MAJOR>.zip`) が必要です。
 
 **Linux / macOS / WSL:**
 ```bash
-./build.sh /path/to/src-netbsd-10.zip
+./build.sh --netbsd-version 10.1     /path/to/src-netbsd-10.zip
+./build.sh --netbsd-version 11.0_RC4 /path/to/src-netbsd-11.zip
 ```
 
 **Windows (PowerShell):**
 ```powershell
-.\build.ps1 D:\path\to\src-netbsd-10.zip
+.\build.ps1 -NetBSDVersion 10.1     -NetBSDSrcZip D:\path\to\src-netbsd-10.zip
+.\build.ps1 -NetBSDVersion 11.0_RC4 -NetBSDSrcZip D:\path\to\src-netbsd-11.zip
 ```
 
-カーネルイメージは `output/netbsd` に出力されます。
+`--netbsd-version` / `-NetBSDVersion` を省略するとデフォルトの `10.1` が
+使われます。カーネルイメージは `output/netbsd` に出力されます。
 
 ### 手動ビルド
 
 **前提条件:**
-- NetBSD ソースツリー (netbsd-10 ブランチ)
+- NetBSD ソースツリー (`netbsd-10` または `netbsd-11` ブランチ)
 - m68k クロスコンパイラ (`m68k--netbsd-gcc`)
 
 ### パッチの適用
 
 ```bash
-cd /path/to/netbsd-10/src
+cd /path/to/netbsd-src   # netbsd-10 または netbsd-11 のチェックアウト
 for patch in /path/to/Em68030-Guest-NetBSD/patches/*.patch; do
     patch -p1 < "$patch"
 done
@@ -178,20 +202,20 @@ done
 cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030fb.c \
    /path/to/Em68030-Guest-NetBSD/drivers/em68030input/em68030kbd.c \
    /path/to/Em68030-Guest-NetBSD/drivers/em68030input/em68030mouse.c \
-   /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
+   /path/to/netbsd-src/sys/arch/mvme68k/dev/
 ```
 
 ### カーネル設定のコピー
 
 ```bash
 cp /path/to/Em68030-Guest-NetBSD/configs/MVME147_FB \
-   /path/to/netbsd-10/src/sys/arch/mvme68k/conf/
+   /path/to/netbsd-src/sys/arch/mvme68k/conf/
 ```
 
 ### カーネルのビルド
 
 ```bash
-cd /path/to/netbsd-10/src
+cd /path/to/netbsd-src
 ./build.sh -m mvme68k -u tools
 ./build.sh -m mvme68k -u kernel=MVME147_FB
 ```

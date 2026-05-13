@@ -9,9 +9,14 @@ on:
       - 'xorg/**'
       - '.github/workflows/build-xorg.yml'
   workflow_dispatch:
+    inputs:
+      netbsd_version:
+        description: 'NetBSD version (as it appears under cdn.netbsd.org/pub/NetBSD/NetBSD-<ver>/). Examples: 10.1, 11.0, 11.0_RC4.'
+        required: false
+        default: '10.1'
 
 env:
-  NETBSD_VERSION: "10.1"
+  NETBSD_VERSION: ${{ github.event.inputs.netbsd_version || '10.1' }}
 
 jobs:
   build-xorg:

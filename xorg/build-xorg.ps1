@@ -2,24 +2,36 @@
 #
 # Builds only the Xorg server, wsfb video driver, and input drivers.
 #
-# Required files (in the same directory as src-netbsd-10.zip):
-#   src-netbsd-10.zip  - NetBSD base/kernel source
-#   xsrc.tgz          - NetBSD X11 source
-#     Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz
+# -NetBSDVersion defaults to $env:NETBSD_VERSION or "10.1".  Examples:
+# "10.1", "11.0", "11.0_RC4".  Used for diagnostic messages and default
+# search paths; actual source comes from the user-provided zip.
+#
+# Required files (in the same directory as src-netbsd-${MAJOR}.zip):
+#   src-netbsd-${MAJOR}.zip  - NetBSD base/kernel source
+#   xsrc.tgz                 - NetBSD X11 source
+#     Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-<VER>/source/sets/xsrc.tgz
 #
 # Usage:
-#   .\build-xorg.ps1 [-SourceZip path\to\src-netbsd-10.zip]
+#   .\build-xorg.ps1 [-NetBSDVersion <ver>] [-SourceZip <path>]
 
 param(
-    [string]$SourceZip
+    [string]$SourceZip,
+    [string]$NetBSDVersion
 )
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $ProjectDir = Split-Path -Parent $ScriptDir
 
+if (-not $NetBSDVersion) {
+    $NetBSDVersion = if ($env:NETBSD_VERSION) { $env:NETBSD_VERSION } else { "10.1" }
+}
+$NetBSDMajor = ($NetBSDVersion -split '\.')[0]
+
 if (-not $SourceZip) {
     $candidates = @(
+        (Join-Path $ProjectDir "..\em68030\NetBSD\src-netbsd-${NetBSDMajor}.zip"),
+        (Join-Path $ProjectDir "src-netbsd-${NetBSDMajor}.zip"),
         (Join-Path $ProjectDir "..\em68030\NetBSD\src-netbsd-10.zip"),
         (Join-Path $ProjectDir "src-netbsd-10.zip")
     )
@@ -29,7 +41,7 @@ if (-not $SourceZip) {
 }
 
 if (-not $SourceZip -or -not (Test-Path $SourceZip)) {
-    Write-Error "Usage: .\build-xorg.ps1 -SourceZip path\to\src-netbsd-10.zip"
+    Write-Error "Usage: .\build-xorg.ps1 [-NetBSDVersion <ver>] [-SourceZip <path>]"
     exit 1
 }
 $SourceZip = (Resolve-Path $SourceZip).Path
@@ -45,12 +57,13 @@ foreach ($name in @("xsrc.tgz", "xsrc.tar.xz", "xsrc.tar.gz")) {
 if (-not $XsrcTgz) {
     Write-Error @"
 xsrc.tgz not found in $SrcDir
-Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz
+Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-${NetBSDVersion}/source/sets/xsrc.tgz
 "@
     exit 1
 }
 
 Write-Host "=== Em68030 Xorg Server Builder ==="
+Write-Host "NetBSD: $NetBSDVersion"
 Write-Host "Source: $SourceZip"
 Write-Host "X11:    $XsrcTgz"
 Write-Host ""
@@ -72,17 +85,18 @@ if (-not (Test-Path $OutputDir)) { New-Item -ItemType Directory -Path $OutputDir
 
 Write-Host "Starting build..."
 docker run --rm `
-    -v "${SourceZip}:/build/src-netbsd-10.zip:ro" `
+    -v "${SourceZip}:/build/src-netbsd.zip:ro" `
     -v "${XsrcTgz}:/build/xsrc.tgz:ro" `
     -v "${OutputDir}:/build/output" `
+    -e "NETBSD_VERSION=$NetBSDVersion" `
     $DockerImage `
     bash -c @'
 set -euo pipefail
 NPROC=$(nproc)
 
-echo "=== [1/5] Extracting base source ==="
+echo "=== [1/5] Extracting base source (${NETBSD_VERSION}) ==="
 cd /build
-unzip -q src-netbsd-10.zip -d src-extract
+unzip -q src-netbsd.zip -d src-extract
 SRCDIR=$(realpath $(find src-extract -maxdepth 2 -name "build.sh" -printf "%h" | head -1))
 
 echo "=== [2/5] Extracting X11 source ==="
