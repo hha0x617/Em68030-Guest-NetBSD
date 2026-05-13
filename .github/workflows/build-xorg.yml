@@ -159,6 +159,13 @@ jobs:
             echo "Downloading ${set}.tgz..."
             curl -sL $CURL_OPTS "${SETS_URL}/${set}.tgz" | tar xpzf - -C "$DESTDIR"
           done
+          # NetBSD base.tgz ships directories like /var/spool/ftp/hidden with
+          # mode 0700 owned by uid 14 (ftp).  Extracted with -xp under the
+          # runner user, they end up unreadable, which makes the post-job
+          # `actions/cache` save fail when it tars ~/netbsd-src.  The
+          # contents matter only for a real install — for the cross-build
+          # they're inert, so we widen owner-read recursively.
+          chmod -R u+rwX "$DESTDIR"
           echo "Sets installed to $DESTDIR"
 
       # --- Create stub .a files ---
