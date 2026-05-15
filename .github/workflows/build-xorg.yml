@@ -3,11 +3,12 @@ name: Build Xorg Server (wsfb)
 on:
   push:
     tags: ['v*']
+  # Triggered on every PR so the job always reports back to the branch
+  # protection rule.  Heavy steps gate on the "Detect relevant changes"
+  # output below; docs-only PRs exit successfully without running the
+  # mvme68k Xorg cross-build.  See `build.yml` for the matching pattern.
   pull_request:
     branches: [main]
-    paths:
-      - 'xorg/**'
-      - '.github/workflows/build-xorg.yml'
   workflow_dispatch:
     inputs:
       netbsd_version:
@@ -37,12 +38,34 @@ jobs:
           echo "NETBSD_MAJOR=$MAJOR" >> "$GITHUB_ENV"
           echo "Using NetBSD ${NETBSD_VERSION} (major ${MAJOR})"
 
+      - name: Detect relevant changes
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            echo "Non-PR event (${{ github.event_name }}) — running full Xorg build."
+            exit 0
+          fi
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          CHANGED=$(git diff --name-only "$BASE_SHA" HEAD)
+          echo "Files changed in this PR:"
+          echo "$CHANGED" | sed 's/^/  /'
+          if echo "$CHANGED" | grep -qE '^(xorg/|patches/|\.github/workflows/build-xorg\.yml$)'; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            echo "Xorg-relevant files changed — running full Xorg build."
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Xorg-relevant files changed; reporting success without running the mvme68k Xorg cross-build."
+          fi
+
       - name: Install build dependencies
+        if: steps.filter.outputs.relevant == 'true'
         run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev curl
 
       # --- Source caches ---
 
       - name: Cache NetBSD base source
+        if: steps.filter.outputs.relevant == 'true'
         id: cache-src
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
@@ -50,7 +73,7 @@ jobs:
           key: netbsd-src-${{ env.NETBSD_VERSION }}
 
       - name: Download NetBSD base source
-        if: steps.cache-src.outputs.cache-hit != 'true'
+        if: steps.filter.outputs.relevant == 'true' && steps.cache-src.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/netbsd-src
           cd ~/netbsd-src
@@ -70,6 +93,7 @@ jobs:
           rm SHA512
 
       - name: Cache NetBSD X11 source
+        if: steps.filter.outputs.relevant == 'true'
         id: cache-xsrc
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
@@ -77,7 +101,7 @@ jobs:
           key: netbsd-xsrc-${{ env.NETBSD_VERSION }}
 
       - name: Download NetBSD X11 source
-        if: steps.cache-xsrc.outputs.cache-hit != 'true'
+        if: steps.filter.outputs.relevant == 'true' && steps.cache-xsrc.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/netbsd-xsrc
           cd ~/netbsd-xsrc
@@ -96,6 +120,7 @@ jobs:
       # --- Cross-tools cache ---
 
       - name: Cache cross-tools (X11)
+        if: steps.filter.outputs.relevant == 'true'
         id: cache-tools-x11
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
@@ -105,6 +130,7 @@ jobs:
       # --- Setup source tree ---
 
       - name: Setup source tree with xsrc
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           # build.sh expects xsrc/ as sibling of SRCDIR (~/netbsd-src → ~/xsrc)
           ln -sfn ~/netbsd-xsrc/xsrc ~/xsrc
@@ -114,6 +140,7 @@ jobs:
       # --- Apply version-specific NetBSD patches (cross-tool fixes etc.) ---
 
       - name: Apply NetBSD version-specific patches
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
           VER_DIR="$GITHUB_WORKSPACE/patches/netbsd-${NETBSD_MAJOR}"
@@ -130,6 +157,7 @@ jobs:
       # --- Apply Xorg patches ---
 
       - name: Apply Xorg patches
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
 
@@ -165,7 +193,7 @@ jobs:
       # --- Build cross-tools ---
 
       - name: Build cross-tools (with X11)
-        if: steps.cache-tools-x11.outputs.cache-hit != 'true'
+        if: steps.filter.outputs.relevant == 'true' && steps.cache-tools-x11.outputs.cache-hit != 'true'
         run: |
           cd ~/netbsd-src
           ./build.sh -m mvme68k -x -U -T ~/netbsd-tools-x11 -j$(nproc) tools
@@ -173,6 +201,7 @@ jobs:
       # --- Install pre-built sets ---
 
       - name: Download and install pre-built binary sets
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
           DESTDIR=$(pwd)/obj/destdir.mvme68k
@@ -195,6 +224,7 @@ jobs:
       # --- Create stub .a files ---
 
       - name: Create stub libraries for DPADD
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
           AR=$(find ~/netbsd-tools-x11 -name "m68k--netbsdelf-ar" | head -1)
@@ -208,6 +238,7 @@ jobs:
       # --- Build Xorg server ---
 
       - name: Build Xorg server
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
           NBMAKE=$(find ~/netbsd-tools-x11 -name "nbmake-mvme68k" | head -1)
@@ -220,6 +251,7 @@ jobs:
       # --- Build drivers ---
 
       - name: Build drivers (wsfb + input)
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
           NBMAKE=$(find ~/netbsd-tools-x11 -name "nbmake-mvme68k" | head -1)
@@ -236,6 +268,7 @@ jobs:
       # --- Package ---
 
       - name: Package Xorg server
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           mkdir -p artifacts
           cd ~/netbsd-src/obj/destdir.mvme68k
@@ -255,6 +288,7 @@ jobs:
           GITHUB_WORKSPACE: ${{ github.workspace }}
 
       - name: Create Xserver ISO
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           sudo apt-get install -y genisoimage
           cd ~/netbsd-src/obj/destdir.mvme68k
@@ -269,6 +303,7 @@ jobs:
           GITHUB_WORKSPACE: ${{ github.workspace }}
 
       - name: Virus scan artifacts
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           sudo apt-get update && sudo apt-get install -y clamav
           sudo systemctl stop clamav-freshclam 2>/dev/null || true
@@ -282,6 +317,7 @@ jobs:
           echo "Scan passed: no threats detected."
 
       - name: Upload artifact
+        if: steps.filter.outputs.relevant == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: xserver-wsfb-mvme68k
