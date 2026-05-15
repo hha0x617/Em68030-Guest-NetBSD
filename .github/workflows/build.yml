@@ -3,18 +3,15 @@ name: Build NetBSD Kernel
 on:
   push:
     tags: ['v*']
+  # Triggered on every PR so the required `build` status check is always
+  # reported.  Docs-only PRs would otherwise deadlock against branch
+  # protection: the workflow never ran, so the required check was never
+  # satisfied.  The job decides internally whether to run the heavy
+  # mvme68k cross-build (see "Detect relevant changes" below) and exits
+  # successfully without it for docs-only PRs.  Same pattern is applied
+  # to `build-xorg.yml`.
   pull_request:
     branches: [main]
-    # Skip the kernel build for changes that can't affect it.  Mirrors
-    # the equivalent paths-filter on `build-xorg.yml`.
-    paths:
-      - 'configs/**'
-      - 'drivers/**'
-      - 'patches/**'
-      - 'docker/**'
-      - 'build.sh'
-      - 'build.ps1'
-      - '.github/workflows/build.yml'
   workflow_dispatch:
     inputs:
       netbsd_version:
@@ -35,6 +32,8 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
+          # Need history to diff the PR against its base in
+          # "Detect relevant changes".  Cheap on this small repo.
           fetch-depth: 0
 
       - name: Derive NETBSD_MAJOR
@@ -45,10 +44,37 @@ jobs:
           echo "NETBSD_MAJOR=$MAJOR" >> "$GITHUB_ENV"
           echo "Using NetBSD ${NETBSD_VERSION} (major ${MAJOR})"
 
+      - name: Detect relevant changes
+        id: filter
+        run: |
+          # Non-PR events (tag push, manual dispatch) always run the full
+          # build — that's how Releases are produced and how a contributor
+          # triggers a manual smoke build.
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            echo "Non-PR event (${{ github.event_name }}) — running full build."
+            exit 0
+          fi
+          # PR event: diff against the base and decide.  Same path list
+          # the old `pull_request.paths:` filter used.
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          CHANGED=$(git diff --name-only "$BASE_SHA" HEAD)
+          echo "Files changed in this PR:"
+          echo "$CHANGED" | sed 's/^/  /'
+          if echo "$CHANGED" | grep -qE '^(configs/|drivers/|patches/|docker/|build\.sh$|build\.ps1$|\.github/workflows/build\.yml$)'; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            echo "Build-relevant files changed — running full build."
+          else
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No build-relevant files changed (docs-only PR); reporting success without running the mvme68k cross-build."
+          fi
+
       - name: Install build dependencies
+        if: steps.filter.outputs.relevant == 'true'
         run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev curl
 
       - name: Cache NetBSD source
+        if: steps.filter.outputs.relevant == 'true'
         id: cache-src
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
@@ -56,7 +82,7 @@ jobs:
           key: netbsd-src-${{ env.NETBSD_VERSION }}-${{ hashFiles('patches/*.patch', 'patches/netbsd-*/*.patch') }}
 
       - name: Download NetBSD source
-        if: steps.cache-src.outputs.cache-hit != 'true'
+        if: steps.filter.outputs.relevant == 'true' && steps.cache-src.outputs.cache-hit != 'true'
         run: |
           rm -rf ~/netbsd-src
           mkdir -p ~/netbsd-src
@@ -86,6 +112,7 @@ jobs:
           rm SHA512
 
       - name: Cache cross-tools
+        if: steps.filter.outputs.relevant == 'true'
         id: cache-tools
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
@@ -93,6 +120,7 @@ jobs:
           key: netbsd-tools-${{ env.NETBSD_VERSION }}-mvme68k-${{ hashFiles('patches/*.patch', 'patches/netbsd-*/*.patch', 'configs/*') }}
 
       - name: Apply patches
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
           for patch in $GITHUB_WORKSPACE/patches/*.patch; do
@@ -112,6 +140,7 @@ jobs:
           fi
 
       - name: Copy driver source and kernel config
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cp $GITHUB_WORKSPACE/drivers/em68030fb/em68030fb.c \
              $GITHUB_WORKSPACE/drivers/em68030input/em68030kbd.c \
@@ -121,17 +150,19 @@ jobs:
              ~/netbsd-src/sys/arch/mvme68k/conf/
 
       - name: Build cross-tools
-        if: steps.cache-tools.outputs.cache-hit != 'true'
+        if: steps.filter.outputs.relevant == 'true' && steps.cache-tools.outputs.cache-hit != 'true'
         run: |
           cd ~/netbsd-src
           ./build.sh -m mvme68k -U -T ~/netbsd-tools -j$(nproc) tools
 
       - name: Build kernel
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           cd ~/netbsd-src
           ./build.sh -m mvme68k -U -T ~/netbsd-tools -j$(nproc) kernel=${{ env.KERNEL_CONFIG }}
 
       - name: Prepare artifacts
+        if: steps.filter.outputs.relevant == 'true'
         run: |
           mkdir -p artifacts
           SHORT_HASH=$(git rev-parse --short HEAD)
