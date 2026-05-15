@@ -5,12 +5,16 @@
 # (not the full X11 distribution). Much faster than a full sets build.
 #
 # Usage:
-#   ./build-xorg.sh [path-to-src-netbsd-10.zip]
+#   ./build-xorg.sh [--netbsd-version VER] [path-to-netbsd-src.zip]
 #
-# Required files (in the same directory as src-netbsd-10.zip):
-#   src-netbsd-10.zip  - NetBSD base/kernel source
-#   xsrc.tgz          - NetBSD X11 source
-#     Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz
+# --netbsd-version defaults to $NETBSD_VERSION or "10.1".  Examples:
+# "10.1", "11.0", "11.0_RC4".  Used for diagnostic messages and default
+# search paths; actual source comes from the user-provided zip.
+#
+# Required files (in the same directory as src-netbsd-${MAJOR}.zip):
+#   src-netbsd-${MAJOR}.zip  - NetBSD base/kernel source
+#   xsrc.tgz                 - NetBSD X11 source
+#     Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-<VER>/source/sets/xsrc.tgz
 #
 # Output:
 #   output/xserver-wsfb-mvme68k.tgz  - Xorg server + drivers for installation
@@ -23,12 +27,39 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 DOCKER_IMAGE="em68030-xorg-builder"
 
+NETBSD_VERSION="${NETBSD_VERSION:-10.1}"
+SRC_ZIP_ARG=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --netbsd-version)
+            NETBSD_VERSION="$2"
+            shift 2
+            ;;
+        --netbsd-version=*)
+            NETBSD_VERSION="${1#--netbsd-version=}"
+            shift
+            ;;
+        -h|--help)
+            echo "Usage: $0 [--netbsd-version VER] [path-to-netbsd-src.zip]"
+            exit 0
+            ;;
+        *)
+            SRC_ZIP_ARG="$1"
+            shift
+            ;;
+    esac
+done
+
+NETBSD_MAJOR="${NETBSD_VERSION%%.*}"
+
 # Find NetBSD source
 SRC_ZIP=""
-if [ $# -ge 1 ]; then
-    SRC_ZIP="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+if [ -n "$SRC_ZIP_ARG" ]; then
+    SRC_ZIP="$(cd "$(dirname "$SRC_ZIP_ARG")" && pwd)/$(basename "$SRC_ZIP_ARG")"
 else
     for candidate in \
+        "$PROJECT_DIR/../em68030/NetBSD/src-netbsd-${NETBSD_MAJOR}.zip" \
+        "$SCRIPT_DIR/../src-netbsd-${NETBSD_MAJOR}.zip" \
         "$PROJECT_DIR/../em68030/NetBSD/src-netbsd-10.zip" \
         "$SCRIPT_DIR/../src-netbsd-10.zip"; do
         if [ -f "$candidate" ]; then
@@ -39,11 +70,11 @@ else
 fi
 
 [ -n "$SRC_ZIP" ] && [ -f "$SRC_ZIP" ] || {
-    echo "Usage: $0 [path-to-src-netbsd-10.zip]"
+    echo "Usage: $0 [--netbsd-version VER] [path-to-netbsd-src.zip]"
     exit 1
 }
 
-# Find xsrc.tgz in the same directory as src-netbsd-10.zip
+# Find xsrc.tgz in the same directory as the base source zip
 SRC_DIR="$(dirname "$SRC_ZIP")"
 XSRC_TGZ=""
 for candidate in "$SRC_DIR/xsrc.tgz" "$SRC_DIR/xsrc.tar.xz" "$SRC_DIR/xsrc.tar.gz"; do
@@ -55,11 +86,12 @@ done
 
 [ -n "$XSRC_TGZ" ] || {
     echo "Error: xsrc.tgz not found in $(dirname "$SRC_ZIP")"
-    echo "Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz"
+    echo "Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-${NETBSD_VERSION}/source/sets/xsrc.tgz"
     exit 1
 }
 
 echo "=== Em68030 Xorg Server Builder ==="
+echo "NetBSD: $NETBSD_VERSION"
 echo "Source: $SRC_ZIP"
 echo "X11:    $XSRC_TGZ"
 echo ""
@@ -79,17 +111,18 @@ mkdir -p "$SCRIPT_DIR/output"
 
 echo "Starting build..."
 docker run --rm \
-    -v "$SRC_ZIP:/build/src-netbsd-10.zip:ro" \
+    -v "$SRC_ZIP:/build/src-netbsd.zip:ro" \
     -v "$XSRC_TGZ:/build/xsrc.tgz:ro" \
     -v "$SCRIPT_DIR/output:/build/output" \
+    -e NETBSD_VERSION="${NETBSD_VERSION}" \
     "$DOCKER_IMAGE" \
     bash -c '
 set -euo pipefail
 NPROC=$(nproc)
 
-echo "=== [1/5] Extracting base source ==="
+echo "=== [1/5] Extracting base source (${NETBSD_VERSION}) ==="
 cd /build
-unzip -q src-netbsd-10.zip -d src-extract
+unzip -q src-netbsd.zip -d src-extract
 SRCDIR=$(realpath $(find src-extract -maxdepth 2 -name "build.sh" -printf "%h" | head -1))
 
 echo "=== [2/5] Extracting X11 source ==="

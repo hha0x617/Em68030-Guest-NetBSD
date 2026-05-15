@@ -9,9 +9,14 @@ on:
       - 'xorg/**'
       - '.github/workflows/build-xorg.yml'
   workflow_dispatch:
+    inputs:
+      netbsd_version:
+        description: 'NetBSD version (as it appears under cdn.netbsd.org/pub/NetBSD/NetBSD-<ver>/). Examples: 10.1, 11.0, 11.0_RC4.'
+        required: false
+        default: '10.1'
 
 env:
-  NETBSD_VERSION: "10.1"
+  NETBSD_VERSION: ${{ github.event.inputs.netbsd_version || '10.1' }}
 
 jobs:
   build-xorg:
@@ -23,6 +28,14 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           fetch-depth: 0
+
+      - name: Derive NETBSD_MAJOR
+        id: nbver
+        run: |
+          MAJOR="${NETBSD_VERSION%%.*}"
+          echo "major=$MAJOR" >> "$GITHUB_OUTPUT"
+          echo "NETBSD_MAJOR=$MAJOR" >> "$GITHUB_ENV"
+          echo "Using NetBSD ${NETBSD_VERSION} (major ${MAJOR})"
 
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev curl
@@ -98,6 +111,22 @@ jobs:
           ls -ld ~/xsrc
           ls ~/xsrc/ | head -5
 
+      # --- Apply version-specific NetBSD patches (cross-tool fixes etc.) ---
+
+      - name: Apply NetBSD version-specific patches
+        run: |
+          cd ~/netbsd-src
+          VER_DIR="$GITHUB_WORKSPACE/patches/netbsd-${NETBSD_MAJOR}"
+          if [ -d "$VER_DIR" ]; then
+            for patch in "$VER_DIR"/*.patch; do
+              [ -e "$patch" ] || continue
+              echo "Applying netbsd-${NETBSD_MAJOR}/$(basename "$patch")..."
+              patch -p1 -N < "$patch" || true
+            done
+          else
+            echo "No version-specific patches for netbsd-${NETBSD_MAJOR}"
+          fi
+
       # --- Apply Xorg patches ---
 
       - name: Apply Xorg patches
@@ -154,6 +183,13 @@ jobs:
             echo "Downloading ${set}.tgz..."
             curl -sL $CURL_OPTS "${SETS_URL}/${set}.tgz" | tar xpzf - -C "$DESTDIR"
           done
+          # NetBSD base.tgz ships directories like /var/spool/ftp/hidden with
+          # mode 0700 owned by uid 14 (ftp).  Extracted with -xp under the
+          # runner user, they end up unreadable, which makes the post-job
+          # `actions/cache` save fail when it tars ~/netbsd-src.  The
+          # contents matter only for a real install — for the cross-build
+          # they're inert, so we widen owner-read recursively.
+          chmod -R u+rwX "$DESTDIR"
           echo "Sets installed to $DESTDIR"
 
       # --- Create stub .a files ---

@@ -28,8 +28,9 @@ The release artifact `xserver-wsfb-mvme68k-*.tgz` includes Xorg
 binaries built from the upstream NetBSD `xsrc` tree.  Those
 components retain their original MIT / Xorg license; for the
 authoritative license text, see the upstream NetBSD `xsrc`
-distribution
-([cdn.netbsd.org/.../xsrc.tgz](https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz))
+distribution (under `cdn.netbsd.org/pub/NetBSD/NetBSD-<VER>/source/sets/xsrc.tgz`
+— current CI artifacts are built against
+[NetBSD 10.1](https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/xsrc.tgz))
 that the build script downloads at build time.  The COPYING /
 license files are not currently bundled inside the binary
 tarball — adding them is tracked as a follow-up.
@@ -120,6 +121,23 @@ procfs  /proc  procfs  rw  0  0
 
 Some tools (e.g., `top`, `ps aux`, certain pkgsrc packages) require `/proc` to be mounted.
 
+## Supported NetBSD versions
+
+The build infrastructure accepts a `--netbsd-version` flag (or `NETBSD_VERSION`
+environment variable) and is exercised against:
+
+- **NetBSD 10.1** — default, validated end-to-end (CI artifacts on the
+  [Releases](https://github.com/hha0x617/Em68030-Guest-NetBSD/releases) page).
+- **NetBSD 11** — patches apply cleanly to the `netbsd-11` source branch and
+  the driver KPIs match.  Stable 11.0 has not been released yet (latest is
+  `11.0_RC4`); CI artifacts will be promoted once the final 11.0 source set
+  is published on cdn.netbsd.org.  Until then the workflow accepts an explicit
+  `netbsd_version: 11.0_RC4` input via `workflow_dispatch`.
+
+The version string `<VER>` below is what appears under
+`cdn.netbsd.org/pub/NetBSD/NetBSD-<VER>/` — examples: `10.1`, `11.0`,
+`11.0_RC4`.
+
 ## Building Xorg
 
 The `xorg/` directory contains build scripts for the Xorg server with `wsfb` driver.
@@ -129,12 +147,14 @@ with patches to enable the server for this platform.
 Pre-built binaries are available on the
 [Releases](https://github.com/hha0x617/Em68030-Guest-NetBSD/releases) page.
 
-Requires the NetBSD source (`src-netbsd-10.zip`) and X11 source (`xsrc.tgz`) in the
-same directory. The build uses a hybrid approach: pre-built binary sets for libraries
-and a cross-compiled Xorg server.
+Requires the NetBSD source (`src-netbsd-<MAJOR>.zip`, where `MAJOR` is `10` or
+`11`) and X11 source (`xsrc.tgz`) in the same directory.  The build uses a
+hybrid approach: pre-built binary sets for libraries and a cross-compiled Xorg
+server.
 
 ```bash
-./xorg/build-xorg.sh /path/to/src-netbsd-10.zip
+./xorg/build-xorg.sh --netbsd-version 10.1 /path/to/src-netbsd-10.zip
+./xorg/build-xorg.sh --netbsd-version 11.0_RC4 /path/to/src-netbsd-11.zip
 ```
 
 Output: `xorg/output/xserver-wsfb-mvme68k.tgz`
@@ -143,30 +163,33 @@ Output: `xorg/output/xserver-wsfb-mvme68k.tgz`
 
 ### Quick build with Docker (recommended)
 
-Requires Docker and the NetBSD source zip (`src-netbsd-10.zip`).
+Requires Docker and the NetBSD source zip (`src-netbsd-<MAJOR>.zip`).
 
 **Linux / macOS / WSL:**
 ```bash
-./build.sh /path/to/src-netbsd-10.zip
+./build.sh --netbsd-version 10.1   /path/to/src-netbsd-10.zip
+./build.sh --netbsd-version 11.0_RC4 /path/to/src-netbsd-11.zip
 ```
 
 **Windows (PowerShell):**
 ```powershell
-.\build.ps1 D:\path\to\src-netbsd-10.zip
+.\build.ps1 -NetBSDVersion 10.1     -NetBSDSrcZip D:\path\to\src-netbsd-10.zip
+.\build.ps1 -NetBSDVersion 11.0_RC4 -NetBSDSrcZip D:\path\to\src-netbsd-11.zip
 ```
 
-The kernel image is output to `output/netbsd`.
+If `--netbsd-version` / `-NetBSDVersion` is omitted, the scripts default to
+`10.1`.  The kernel image is output to `output/netbsd`.
 
 ### Manual build
 
 **Prerequisites:**
-- NetBSD source tree (netbsd-10 branch)
+- NetBSD source tree (`netbsd-10` or `netbsd-11` branch)
 - m68k cross-compiler (`m68k--netbsd-gcc`)
 
 ### Apply patches
 
 ```bash
-cd /path/to/netbsd-10/src
+cd /path/to/netbsd-src   # netbsd-10 or netbsd-11 checkout
 for patch in /path/to/Em68030-Guest-NetBSD/patches/*.patch; do
     patch -p1 < "$patch"
 done
@@ -178,20 +201,20 @@ done
 cp /path/to/Em68030-Guest-NetBSD/drivers/em68030fb/em68030fb.c \
    /path/to/Em68030-Guest-NetBSD/drivers/em68030input/em68030kbd.c \
    /path/to/Em68030-Guest-NetBSD/drivers/em68030input/em68030mouse.c \
-   /path/to/netbsd-10/src/sys/arch/mvme68k/dev/
+   /path/to/netbsd-src/sys/arch/mvme68k/dev/
 ```
 
 ### Copy kernel config
 
 ```bash
 cp /path/to/Em68030-Guest-NetBSD/configs/MVME147_FB \
-   /path/to/netbsd-10/src/sys/arch/mvme68k/conf/
+   /path/to/netbsd-src/sys/arch/mvme68k/conf/
 ```
 
 ### Build kernel
 
 ```bash
-cd /path/to/netbsd-10/src
+cd /path/to/netbsd-src
 ./build.sh -m mvme68k -u tools
 ./build.sh -m mvme68k -u kernel=MVME147_FB
 ```

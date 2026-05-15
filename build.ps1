@@ -1,13 +1,21 @@
 # Build NetBSD MVME147 kernel with em68030fb framebuffer support using Docker.
 #
 # Usage:
-#   .\build.ps1 [path-to-src-netbsd-10.zip]
+#   .\build.ps1 [-NetBSDVersion <ver>] [-NetBSDSrcZip <path>]
+#   .\build.ps1 [<path-to-netbsd-src.zip>]            # positional, back-compat
+#
+# -NetBSDVersion defaults to $env:NETBSD_VERSION or "10.1".  The version
+# string is what appears under cdn.netbsd.org/pub/NetBSD/NetBSD-<VER>/ —
+# examples: "10.1", "11.0", "11.0_RC4".  It is currently used only for
+# diagnostic messages and default search paths; the actual source comes
+# from the user-provided zip.
 #
 # Output:
 #   output\netbsd   - kernel image (load via File > Open ELF in the emulator)
 
 param(
-    [string]$NetBSDSrcZip
+    [string]$NetBSDSrcZip,
+    [string]$NetBSDVersion
 )
 
 $ErrorActionPreference = "Stop"
@@ -16,9 +24,17 @@ $DockerImage = "em68030-netbsd-builder"
 $KernelConfig = "MVME147_FB"
 $OutputDir = Join-Path $ScriptDir "output"
 
+if (-not $NetBSDVersion) {
+    $NetBSDVersion = if ($env:NETBSD_VERSION) { $env:NETBSD_VERSION } else { "10.1" }
+}
+# Derive major (10, 11, ...) for default search paths.
+$NetBSDMajor = ($NetBSDVersion -split '\.')[0]
+
 # Find NetBSD source zip
 if (-not $NetBSDSrcZip) {
     $candidates = @(
+        (Join-Path $ScriptDir "..\em68030\NetBSD\src-netbsd-${NetBSDMajor}.zip"),
+        (Join-Path $ScriptDir "src-netbsd-${NetBSDMajor}.zip"),
         (Join-Path $ScriptDir "..\em68030\NetBSD\src-netbsd-10.zip"),
         (Join-Path $ScriptDir "src-netbsd-10.zip")
     )
@@ -33,14 +49,15 @@ if (-not $NetBSDSrcZip) {
 if (-not $NetBSDSrcZip -or -not (Test-Path $NetBSDSrcZip)) {
     Write-Error @"
 NetBSD source zip not found.
-Usage: .\build.ps1 [path-to-src-netbsd-10.zip]
+Usage: .\build.ps1 [-NetBSDVersion <ver>] [-NetBSDSrcZip <path>]
 
-Download from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-10.1/source/sets/
+Download source from: https://cdn.netbsd.org/pub/NetBSD/NetBSD-${NetBSDVersion}/source/sets/
 "@
     exit 1
 }
 
 Write-Host "=== Em68030 NetBSD Kernel Builder ==="
+Write-Host "NetBSD: $NetBSDVersion"
 Write-Host "Source: $NetBSDSrcZip"
 Write-Host "Config: $KernelConfig"
 Write-Host ""
@@ -58,18 +75,19 @@ $ConfigsDir = Join-Path $ScriptDir "configs"
 
 Write-Host "--- Starting kernel build ---"
 docker run --rm `
-    -v "${NetBSDSrcZip}:/build/src-netbsd-10.zip:ro" `
+    -v "${NetBSDSrcZip}:/build/src-netbsd.zip:ro" `
     -v "${PatchesDir}:/build/patches:ro" `
     -v "${DriversDir}:/build/drivers:ro" `
     -v "${ConfigsDir}:/build/configs:ro" `
     -v "${OutputDir}:/build/output" `
+    -e "NETBSD_VERSION=$NetBSDVersion" `
     $DockerImage `
     bash -c @'
 set -euo pipefail
 
-echo "--- Extracting NetBSD source ---"
+echo "--- Extracting NetBSD source (${NETBSD_VERSION}) ---"
 cd /build
-unzip -q src-netbsd-10.zip -d src-extract
+unzip -q src-netbsd.zip -d src-extract
 SRCDIR=$(find src-extract -maxdepth 1 -name "build.sh" -printf "%h" 2>/dev/null || true)
 if [ -z "$SRCDIR" ]; then
     SRCDIR=$(find src-extract -maxdepth 2 -name "build.sh" -printf "%h" | head -1)
@@ -78,10 +96,20 @@ echo "Source dir: $SRCDIR"
 
 echo "--- Applying patches ---"
 cd "$SRCDIR"
+NETBSD_MAJOR="${NETBSD_VERSION%%.*}"
 for patch in /build/patches/*.patch; do
+    [ -e "$patch" ] || continue
     echo "Applying $(basename $patch)..."
     patch -p1 -N < "$patch" || true
 done
+VER_DIR="/build/patches/netbsd-${NETBSD_MAJOR}"
+if [ -d "$VER_DIR" ]; then
+    for patch in "$VER_DIR"/*.patch; do
+        [ -e "$patch" ] || continue
+        echo "Applying netbsd-${NETBSD_MAJOR}/$(basename $patch)..."
+        patch -p1 -N < "$patch" || true
+    done
+fi
 
 echo "--- Copying driver source ---"
 cp /build/drivers/em68030fb/em68030fb.c sys/arch/mvme68k/dev/

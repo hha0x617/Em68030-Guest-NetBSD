@@ -16,9 +16,14 @@ on:
       - 'build.ps1'
       - '.github/workflows/build.yml'
   workflow_dispatch:
+    inputs:
+      netbsd_version:
+        description: 'NetBSD version (as it appears under cdn.netbsd.org/pub/NetBSD/NetBSD-<ver>/). Examples: 10.1, 11.0, 11.0_RC4.'
+        required: false
+        default: '10.1'
 
 env:
-  NETBSD_VERSION: "10.1"
+  NETBSD_VERSION: ${{ github.event.inputs.netbsd_version || '10.1' }}
   KERNEL_CONFIG: "MVME147_FB"
 
 jobs:
@@ -32,6 +37,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Derive NETBSD_MAJOR
+        id: nbver
+        run: |
+          MAJOR="${NETBSD_VERSION%%.*}"
+          echo "major=$MAJOR" >> "$GITHUB_OUTPUT"
+          echo "NETBSD_MAJOR=$MAJOR" >> "$GITHUB_ENV"
+          echo "Using NetBSD ${NETBSD_VERSION} (major ${MAJOR})"
+
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev curl
 
@@ -40,7 +53,7 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ~/netbsd-src
-          key: netbsd-src-${{ env.NETBSD_VERSION }}-${{ hashFiles('patches/*.patch') }}
+          key: netbsd-src-${{ env.NETBSD_VERSION }}-${{ hashFiles('patches/*.patch', 'patches/netbsd-*/*.patch') }}
 
       - name: Download NetBSD source
         if: steps.cache-src.outputs.cache-hit != 'true'
@@ -77,15 +90,26 @@ jobs:
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ~/netbsd-tools
-          key: netbsd-tools-${{ env.NETBSD_VERSION }}-mvme68k-${{ hashFiles('patches/*.patch', 'configs/*') }}
+          key: netbsd-tools-${{ env.NETBSD_VERSION }}-mvme68k-${{ hashFiles('patches/*.patch', 'patches/netbsd-*/*.patch', 'configs/*') }}
 
       - name: Apply patches
         run: |
           cd ~/netbsd-src
           for patch in $GITHUB_WORKSPACE/patches/*.patch; do
+            [ -e "$patch" ] || continue
             echo "Applying $(basename $patch)..."
             patch -p1 -N < "$patch" || true
           done
+          VER_DIR="$GITHUB_WORKSPACE/patches/netbsd-${NETBSD_MAJOR}"
+          if [ -d "$VER_DIR" ]; then
+            for patch in "$VER_DIR"/*.patch; do
+              [ -e "$patch" ] || continue
+              echo "Applying netbsd-${NETBSD_MAJOR}/$(basename "$patch")..."
+              patch -p1 -N < "$patch" || true
+            done
+          else
+            echo "No version-specific patches for netbsd-${NETBSD_MAJOR}"
+          fi
 
       - name: Copy driver source and kernel config
         run: |
@@ -119,8 +143,12 @@ jobs:
           cp "$NETBSD_BIN" "artifacts/netbsd-${{ env.NETBSD_VERSION }}-${{ env.KERNEL_CONFIG }}-genfb-${SHORT_HASH}"
           ls -la artifacts/
 
+      # Virus scan + artifact upload also fire on workflow_dispatch so a
+      # contributor can grab the kernel image for an emulator smoke test
+      # without first cutting a tag.  PR-event runs stay lean (no upload,
+      # no clamav).  `Create GitHub Release` below is still tag-only.
       - name: Virus scan artifacts
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: |
           sudo apt-get update && sudo apt-get install -y clamav
           sudo systemctl stop clamav-freshclam 2>/dev/null || true
@@ -134,7 +162,7 @@ jobs:
           echo "Scan passed: no threats detected."
 
       - name: Upload artifact
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: em68030-guest-netbsd
