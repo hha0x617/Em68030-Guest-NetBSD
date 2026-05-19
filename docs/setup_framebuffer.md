@@ -163,6 +163,50 @@ startx
 
 X should start on the framebuffer window with a basic X cursor.
 
+## Keyboard input
+
+The framebuffer window captures keyboard events when focused. All standard
+keys are supported (US keyboard layout). Special shortcuts:
+
+- **Ctrl+Shift+V** — Paste host clipboard text as key events
+
+### Non-US X11 keyboard layouts
+
+emfe's framebuffer paste sends Linux `KEY_*` scancodes assuming a **US
+keyboard layout**.  NetBSD's `em68030kbd` wscons driver translates the
+Linux KEY_* codes to AT Set 1 internally, but the layout interpretation
+in X happens at the xkb layer.  If `setxkbmap -query` shows a non-US
+layout, paste will produce wrong characters in X applications (e.g.
+`Shift+9` yields `)` instead of `(`, `Shift+0` yields `~` instead of
+`)` on a JIS layout).
+
+The framebuffer login terminal (`ttyE0`/wsdisplay) uses the kernel's
+wscons keymap, which is normally US, so paste at the text terminal
+works without any workaround.
+
+**Quick workaround** (current X session only):
+
+```sh
+setxkbmap us
+```
+
+**Permanent**: create `/etc/X11/xorg.conf.d/00-keyboard.conf` (creating
+the directory if needed). The minimal form changes only the layout and
+keeps the autodetected keyboard model:
+
+```
+Section "InputClass"
+    Identifier "system-keyboard"
+    MatchIsKeyboard "on"
+    Option "XkbLayout" "us"
+EndSection
+```
+
+If you need to pin the keyboard model explicitly, check the current
+model with `setxkbmap -query` and add a matching
+`Option "XkbModel" "<model>"`. Common values: `pc105` (European),
+`pc106` (Japanese), `pc104` (US), `apple`.
+
 ## Troubleshooting
 
 ### No display on framebuffer window
